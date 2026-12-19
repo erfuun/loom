@@ -1,6 +1,29 @@
-import { init, t, bind, localized, digits, stamp, problem } from './locale.js'
+import { icon } from './ui.js'
+import { init, language, t, bind, localized, digits, stamp, problem } from './locale.js'
 init()
 const $ = (id) => document.getElementById(id)
+localized($('today'), () =>
+  new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : 'en-US', {
+    dateStyle: 'full',
+    timeZone: 'Asia/Tehran',
+  }).format(new Date()),
+)
+let filter = ''
+function badge(text, cls) {
+  const node = el('span', text)
+  node.className = cls
+  return node
+}
+function avatar(name) {
+  const a = badge(() => name[0], 'avatar')
+  a.dataset.name = name
+  a.title = name
+  a.setAttribute('aria-label', name)
+  return a
+}
+function status(r) {
+  return badge(r.status, 'state ' + r.status.replace(' ', ''))
+}
 let csrf
 let current,
   selected,
@@ -72,13 +95,14 @@ $('add').onclick = () =>
   edit('New issue', [['title', ''], ...attrs({})], async (b) => {
     selected = (await api('issues', 'POST', b)).id
     $('q').value = ''
+    filter = ''
   })
 $('save').onclick = () =>
   edit(
     'Save private view',
     [
       ['name', ''],
-      ['filter', $('q').value],
+      ['filter', $('q').value || t(filter)],
     ],
     (b) => api('views', 'POST', b),
   )
@@ -86,6 +110,25 @@ async function refresh() {
   const n = ++seq
   const data = await api('issues?q=' + encodeURIComponent($('q').value))
   if (n !== seq) return
+  const rows = data.rows.filter((r) => !filter || r.status === filter)
+  $('avatar').dataset.name = data.user
+  $('avatar').textContent = data.user[0]
+  $('members').hidden = data.user !== 'Ada'
+  $('filters').replaceChildren()
+  for (const key of ['', 'Open', 'In progress', 'In review', 'Done']) {
+    const b = button('', async () => {
+      filter = key
+      await refresh()
+      $('filters').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
+    })
+    b.setAttribute('aria-pressed', String(filter === key))
+    const count = data.rows.filter((r) => !key || r.status === key).length
+    b.append(
+      el('span', key || 'All issues'),
+      badge(() => digits(count), 'num'),
+    )
+    $('filters').append(b)
+  }
   current = data
   localized($('message'), '')
   $('list').replaceChildren()
@@ -105,6 +148,7 @@ async function refresh() {
         button(
           () => view.name,
           () => {
+            filter = ''
             $('q').value = view.filter
             refresh()
           },
@@ -125,19 +169,33 @@ async function refresh() {
         ),
       )
     }
-  if (!data.rows.some((r) => r.id === selected)) selected = data.rows[0]?.id
-  for (const r of data.rows) {
+  if (!rows.some((r) => r.id === selected)) selected = rows[0]?.id
+  for (const r of rows) {
     const row = button('', async () => {
       selected = r.id
       await refresh()
       $('detail').focus()
     })
     row.className = 'row' + (selected === r.id ? ' active' : '')
-    row.append(
-      el('small', () => '⁦#' + digits(r.id) + '⁩ / ' + t(r.status) + ' · ' + t(r.priority)),
-      el('strong', () => (r.id <= 4 ? t(r.title) : r.title)),
-      el('small', () => (r.id <= 4 ? t(r.label) : r.label) + ' · ' + r.assignee),
+    row.setAttribute('aria-current', String(selected === r.id))
+    const copy = el('span')
+    const meta = badge('', 'meta')
+    meta.append(
+      badge(() => '⁦#' + digits(r.id) + '⁩', 'id'),
+      status(r),
+      badge(() => (r.id <= 4 ? t(r.label) : r.label), 'tag'),
     )
+    copy.append(
+      el('strong', () => (r.id <= 4 ? t(r.title) : r.title)),
+      meta,
+    )
+    const priority = badge('', 'priority ' + r.priority)
+    priority.append(icon('priority'))
+    bind(priority, (n) => {
+      n.title = t('Priority') + ' · ' + t(r.priority)
+      n.setAttribute('aria-label', n.title)
+    })
+    row.append(copy, priority, avatar(r.assignee))
     $('list').append(row)
   }
   if (!selected) {
@@ -148,9 +206,15 @@ async function refresh() {
   if (n !== seq) return
   const d = $('detail')
   d.tabIndex = -1
-  d.append(el('h2', () => (r.id <= 4 ? t(r.title) : r.title)))
+  const line = el('div')
+  line.className = 'line'
+  line.append(el('strong', () => t('Issue details') + '  ⁦#' + digits(r.id) + '⁩'))
+  d.append(
+    line,
+    el('h2', () => (r.id <= 4 ? t(r.title) : r.title)),
+  )
   if ([r.assignee, 'Ada'].includes(data.user))
-    d.append(
+    line.append(
       button('Edit issue', () =>
         edit(
           'Edit issue',
@@ -159,7 +223,27 @@ async function refresh() {
         ),
       ),
     )
-  d.append(el('h3', 'Activity'))
+  const editButton = line.querySelector('button')
+  if (editButton) {
+    editButton.removeAttribute('data-localized')
+    editButton.replaceChildren(icon('edit'), el('span', 'Edit issue'))
+  }
+  const props = el('div')
+  props.className = 'props'
+  for (const [name, value, key] of [
+    ['Status', status(r), 'outcome'],
+    ['Priority', badge(r.priority, r.priority), 'priority'],
+    ['Assignee', badge(() => r.assignee, ''), 'person'],
+    ['Label', badge(() => (r.id <= 4 ? t(r.label) : r.label), 'tag'), 'tag'],
+  ]) {
+    const property = el('div')
+    property.append(icon(key), el('small', name), value)
+    props.append(property)
+  }
+  const activity = el('h3')
+  activity.append(icon('activity'), el('span', 'Activity'))
+  d.append(props, activity)
+  if (!r.history.length) d.append(el('small', 'No activity yet'))
   for (const h of r.history) {
     const block = el('p', '')
     const note = el('bdi', () =>
@@ -181,7 +265,11 @@ async function refresh() {
   }
   const form = el('form', '')
   field(form, 'comment', '')
+  bind(form.elements.comment, (n) => {
+    n.placeholder = t('Write a comment…')
+  })
   const post = el('button', 'Post comment')
+  post.className = 'primary'
   post.type = 'submit'
   form.append(post)
   form.onsubmit = async (e) => {
@@ -196,7 +284,10 @@ async function refresh() {
   }
   d.append(form)
 }
-$('q').oninput = refresh
+$('q').oninput = () => {
+  filter = ''
+  return refresh()
+}
 $('user').onchange = async () => {
   await api('session', 'POST', { name: $('user').value })
   selected = null

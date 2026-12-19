@@ -7,7 +7,7 @@ for (const path of readdirSync('.', { recursive: true }).map((p) => p.replaceAll
   if (/\.[cm]?js$/.test(path)) execFileSync(process.execPath, ['--check', path])
   if (
     process.argv[2] !== 'check' &&
-    (/\.(?:m?js|html|css|json|md|woff2)$/.test(path) || path.endsWith('/LICENSE')) &&
+    (/\.(?:m?js|html|css|json|md|svg|woff2)$/.test(path) || path.endsWith('/LICENSE')) &&
     !path.startsWith('test/')
   ) {
     mkdirSync(dirname('dist/' + path), { recursive: true })

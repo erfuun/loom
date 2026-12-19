@@ -53,6 +53,14 @@ export async function browserTest(url, output, feature = true) {
       await page.goto(url)
       await page.getByRole('button', { name: 'ویرایش درخواست' }).waitFor()
       await checkLanguage(page, output, 'tracker', width)
+      await page
+        .locator('#filters')
+        .getByRole('button', { name: /در حال بررسی/ })
+        .click()
+      await page.locator('#detail h2').getByText('بررسی پیمایش با صفحه‌کلید').waitFor()
+      assert.equal(await page.locator('#list .row').count(), 1)
+      await page.locator('#filters').getByRole('button', { name: /همه/ }).click()
+      await page.locator('#list .row').nth(3).waitFor()
       await page.locator('#add').click()
       const draft = 'رفع خطای API در PR #42'
       await page.locator('input[name=title]').fill(draft)

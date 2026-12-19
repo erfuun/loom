@@ -7,6 +7,12 @@ Run `npm run workspace` and `npm run tracker` in separate terminals. Open
 http://127.0.0.1:14310 for Loom and http://127.0.0.1:14311 for Thread.
 Use a trusted local machine. There is no public multi-user server login.
 
+In Thread, select **In review** to find the keyboard navigation issue.
+Status counts reflect the first 100 search results returned by Thread. Typing a new search clears the status
+selection. Save view stores the search text, or the status text when search is empty.
+In Loom, select issue 42 and edit the outcome. The draft indicator confirms that
+the draft is stored in the current tab. Only submission sends it to the workspace.
+
 Use the language switcher in the header or a dialog. See the
 [Persian and English guide](../docs/reference/persian.md) for CLI flags,
 Tehran time, search behavior and regional requirements.

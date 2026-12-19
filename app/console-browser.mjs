@@ -33,6 +33,7 @@ try {
     await checkLanguage(page, 'test-results', 'console', width)
     const draft = 'رفع خطای API در PR #42'
     await page.locator('textarea[name=outcome]').fill(draft)
+    await page.getByText('پیش‌نویس در این زبانه ذخیره شد').waitFor()
     await page.locator('header .switch').click()
     assert.equal(await page.locator('textarea[name=outcome]').inputValue(), draft)
     await page.getByRole('heading', { name: 'Scope review' }).waitFor()

@@ -26,6 +26,11 @@ export function stamp(value, lang = language) {
 }
 export const catalog = {
   local: 'محلی',
+  'All issues': 'همه',
+  'Manage team': 'مدیریت تیم',
+  'Draft saved in this tab': 'پیش‌نویس در این زبانه ذخیره شد',
+  'No activity yet': 'هنوز فعالیتی ثبت نشده است.',
+  'Write a comment…': 'دیدگاه خود را بنویسید…',
   'Loom · Change workspace': 'لوم · فضای کار تغییرات',
   'Thread · Project tracker': 'ترد · پیگیری پروژه',
   'Change workspace': 'فضای کار تغییرات',

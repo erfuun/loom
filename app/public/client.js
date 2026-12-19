@@ -1,3 +1,4 @@
+import { icon } from './ui.js'
 import { init, t, bind, localized, digits, stamp, searchKey, problem } from './locale.js'
 init()
 const $ = (id) => document.getElementById(id)
@@ -30,7 +31,12 @@ const button = (text, fn, cls = '') => {
 }
 const panel = (root, title) => {
   const n = el('section', '', 'panel')
-  n.append(el('h2', title))
+  const heading = el('h2')
+  heading.append(
+    icon(title === 'Scope review' ? 'scope' : title === 'Activity' ? 'activity' : 'criteria'),
+    el('span', title),
+  )
+  n.append(heading)
   root.append(n)
   return n
 }
@@ -133,10 +139,11 @@ function queue() {
       },
       c.id === selected ? 'selected' : '',
     )
+    b.setAttribute('aria-current', String(c.id === selected))
     b.append(
       el('small', () => '⁦#' + digits(c.number) + '⁩' + ' · ' + t(c.state)),
-      el('span', () => (c.repo ? c.title : t(c.title))),
-      el('small', () => c.labels.map((x) => (c.repo ? x : t(x))).join(' · ')),
+      el('strong', () => (c.repo ? c.title : t(c.title))),
+      ...c.labels.map((x) => el('span', () => (c.repo ? x : t(x)), 'tag')),
     )
     $('queue').append(b)
   }
@@ -174,6 +181,7 @@ function scope(root, c) {
   for (const [i, name] of ['outcome', 'exclusions', 'criteria', 'docs', 'rollback'].entries()) {
     const label = el('label')
     label.append(
+      icon(name),
       el(
         'span',
         [
@@ -204,11 +212,17 @@ function scope(root, c) {
     label.append(input)
     form.append(label)
   }
-  form.oninput = () =>
+  const saved = el('small', draft ? 'Draft saved in this tab' : '')
+  saved.setAttribute('role', 'status')
+  form.oninput = () => {
     sessionStorage.setItem(c.id, JSON.stringify(Object.fromEntries(new FormData(form))))
+    localized(saved, 'Draft saved in this tab')
+  }
   const submit = el('button', 'Submit scope', 'primary')
   submit.type = 'submit'
-  form.append(submit)
+  const footer = el('div', '', 'line')
+  footer.append(saved, submit)
+  form.append(footer)
   form.onsubmit = async (e) => {
     e.preventDefault()
     submit.disabled = true
@@ -229,12 +243,12 @@ async function load() {
   issues = await api('changes')
   const local = Number($('repo').value) === 0
   $('import').hidden = local
-  queue()
   const root = $('change')
   root.replaceChildren()
   const rows = issues.filter((i) => i.repo === Number($('repo').value))
   const row = rows.find((i) => i.id === selected) || rows[0]
   if (!row) {
+    queue()
     root.append(
       el('h1', 'No issues imported'),
       el('p', 'Import an issue from the selected repository.'),
@@ -242,6 +256,7 @@ async function load() {
     return
   }
   selected = row.id
+  queue()
   const c = await api('changes/' + row.id)
   if (c.id !== selected) return
   const top = el('div', '', 'line')
@@ -261,7 +276,9 @@ async function load() {
   const title = el('h1', () => (local ? t(c.title) : c.title))
   title.id = 'title'
   title.tabIndex = -1
-  root.append(top, title)
+  const hero = el('div', '', 'hero')
+  hero.append(top, title)
+  root.append(hero)
   for (const [url, label] of [
     [c.url, 'View issue on GitHub'],
     [c.pr?.url, 'View pull request'],
@@ -279,8 +296,15 @@ async function load() {
     ['pr', 'changes', 'reviewed'],
     ['merged', 'verified', 'active', 'rolled back'],
   ].findIndex((a) => a.includes(c.state))
-  for (const [i, label] of ['Scope', 'Develop', 'Checks', 'Review', 'Release'].entries())
-    steps.append(el('span', label, i < stage ? 'done' : i === stage ? 'current' : ''))
+  for (const [i, label] of ['Scope', 'Develop', 'Checks', 'Review', 'Release'].entries()) {
+    const step = el('span', '', i < stage ? 'done' : i === stage ? 'current' : '')
+    const number = el('b')
+    if (i < stage) number.append(icon('check'))
+    else localized(number, () => digits(i + 1))
+    if (i === stage) step.setAttribute('aria-current', 'step')
+    step.append(number, el('span', label))
+    steps.append(step)
+  }
   root.append(steps)
   const actions = {
     scoped: ['Approve scope', 'approve'],
@@ -365,6 +389,7 @@ async function load() {
   if (c.reviews?.length) root.append(details('Independent review', c.reviews))
   scope(root, c)
   const history = panel(root, 'Activity')
+  if (!c.events.length) history.append(el('p', 'No activity yet'))
   for (const e of c.events) {
     const item = el('div', '', 'event')
     item.append(

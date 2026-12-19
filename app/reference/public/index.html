@@ -1,8 +1,11 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="Thread · Project tracker">ترد · پیگیری پروژه</title><link rel="stylesheet" href="/style.css"><script type="module" src="/client.js"></script><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/locale.css"></head>
-<body><header><strong>◈ &nbsp; Thread</strong> / <span data-i18n="Design team">تیم طراحی</span> <label><span data-i18n="Demo identity">کاربر آزمایشی</span> <select id="user"><option>Ada</option><option>Sam</option><option>Jo</option></select></label><button class="switch" type="button" lang="en">English</button></header>
-<main><p class="eyebrow" data-i18n="WORKSPACE / PROJECT 01">فضای کار / پروژهٔ ۰۱</p><h1 data-i18n="Team issues">درخواست‌های تیم</h1>
-<div class="actions"><input type="search" data-label="Search issues" aria-label="جست‌وجوی درخواست‌ها" id="q" data-hint="Search title, status, label or person" placeholder="جست‌وجوی عنوان، وضعیت، برچسب یا فرد"><button type="button" hidden id="save" data-i18n="Save view">ذخیرهٔ نما</button><button type="button" class="primary" id="add" data-i18n="+ New issue">+ درخواست جدید</button></div>
-<div id="views"></div><p role="status" id="message"></p>
-<div class="columns"><section data-label="Issues" aria-label="درخواست‌ها" id="list"></section><section data-label="Issue details" aria-label="جزئیات درخواست" id="detail"></section></div><div id="team"></div></main>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="Thread · Project tracker">ترد · پیگیری پروژه</title><script type="module" src="/client.js"></script><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/locale.css"><link rel="stylesheet" href="/style.css"></head>
+<body><header><div class="bar"><strong dir="ltr" data-icon="thread">Thread</strong><span class="crumb" data-i18n="Design team"></span>
+<label class="user"><span class="avatar" id="avatar" aria-hidden="true">A</span><select id="user" data-label="Demo identity"><option>Ada</option><option>Sam</option><option>Jo</option></select></label>
+<button class="switch" type="button" lang="en">English</button></div></header>
+<main><div class="hero"><div class="date" data-icon="calendar"><span id="today"></span></div><h1 data-i18n="Team issues">درخواست‌های تیم</h1>
+<button type="button" class="primary" id="add" data-icon="plus"><span data-i18n="New issue"></span></button></div>
+<p role="status" id="message"></p>
+<div class="columns"><section data-label="Issues" class="panel"><div class="actions"><div class="search" data-icon="search"><input type="search" data-label="Search issues" id="q" data-hint="Search title, status, label or person"></div><button type="button" hidden id="save" data-icon="save"><span data-i18n="Save view"></span></button></div>
+<div id="views"></div><div id="filters"></div><div id="list"></div></section><section class="panel" data-label="Issue details" id="detail"></section></div><details id="members"><summary data-i18n="Manage team"></summary><div id="team"></div></details></main>
 <dialog id="dialog"><button class="switch" type="button" lang="en">English</button><form><h2 id="heading" data-i18n="Edit">ویرایش</h2><div id="fields"></div><button type="button" id="close" data-i18n="Cancel">لغو</button> <button class="primary" type="submit" data-i18n="Save">ذخیره</button></form></dialog></body></html>

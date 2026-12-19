@@ -24,6 +24,8 @@ const paths = [
   'test.mjs',
   'public/client.js',
   'public/locale.js',
+  'public/ui.js',
+  'public/tile.svg',
   'public/locale.css',
   'public/vazirmatn-arabic-wght-normal.woff2',
   'public/LICENSE',
