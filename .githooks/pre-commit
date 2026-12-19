@@ -9,5 +9,10 @@ if git ls-files --cached app/ design/approval.json | grep -q .; then
   git ls-files --error-unmatch design/brief.json design/stack.md design/decisions.md design/spec.md design/plan.md design/approval.json >/dev/null
   npm run gate
 fi
+npm run feature:check
 npm run quality
+if test -f app/package.json; then
+  npm run format:check --prefix app
+  npm run lint --prefix app
+fi
 npm test

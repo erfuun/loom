@@ -10,6 +10,10 @@ export function command(
   { cwd, input = '', timeout = 180000, captureErrors = false, onLine = () => {} } = {},
 ) {
   return new Promise((resolve, reject) => {
+    if (bin === 'npm' && process.env.npm_execpath) {
+      args = [process.env.npm_execpath, ...args]
+      bin = process.execPath
+    }
     const proc = spawn(bin, args, { cwd, timeout, killSignal: 'SIGKILL', stdio: 'pipe' })
     let out = '',
       err = '',
@@ -38,7 +42,7 @@ export async function registry(packages) {
   const evidence = []
   if (packages.length > 35) throw Error('Scope this release to at most 35 direct dependencies')
   for (const { name, version } of packages) {
-    const info = JSON.parse(
+    const response = JSON.parse(
       await command('npm', [
         'view',
         name + '@' + version,
@@ -51,6 +55,7 @@ export async function registry(packages) {
         '--registry=https://registry.npmjs.org/',
       ]),
     )
+    const info = Array.isArray(response) ? response[0] : response
     if (info.version !== version || info.deprecated)
       throw Error('Unavailable or deprecated ' + name + '@' + version)
     evidence.push({ name, ...info })

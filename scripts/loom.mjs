@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { spawnSync } from 'node:child_process'
 
+import { fileURLToPath } from 'node:url'
+import { missingLocale } from '../engine/locale-policy.mjs'
+import { terminal } from '../engine/terminal.mjs'
 const prompts = {
   goal: 'What do you want to build, and what would success look like?',
   audience: 'Who will use it? What can each role do?',
@@ -12,6 +15,15 @@ const prompts = {
   constraints: 'What are your budget, hosting and deadline constraints?',
   design: 'What should it feel like? Any devices, examples or access needs?',
   excluded: 'What can wait until a later release?',
+}
+const regional = {
+  calendar: 'Which calendar should each language use?',
+  timezone: 'Which time zone applies?',
+  digits: 'Which digits should each language use?',
+  pricing:
+    'Prices, display and storage currency, precision, conversion, rounding and labels, or none?',
+  contacts: 'Which Iranian phone, address or postal fields and retention rules apply, or none?',
+  visibility: 'Choose site visibility (public, private or mixed).',
 }
 const files = ['brief.json', 'decisions.md', 'stack.md', 'spec.md', 'plan.md']
 const read = (name) => readFileSync('design/' + name, 'utf8')
@@ -28,7 +40,16 @@ function review() {
       throw Error('Resolve open items in ' + files[i])
   if (!/https?:\/\//.test(docs[2])) throw Error('Add source links to stack.md')
   if (!/AC-1\b/.test(docs[3]) || !/AC-1\b/.test(docs[4])) throw Error('Trace AC-1 in spec and plan')
-  return createHash('sha256').update(JSON.stringify(docs)).digest('hex')
+  const digest = createHash('sha256').update(JSON.stringify(docs)).digest('hex')
+  // Existing approved briefs predate the structured fields. Any revision needs them.
+  const historical =
+    existsSync('design/approval.json') && JSON.parse(read('approval.json')).digest === digest
+  const studio = process.cwd() === fileURLToPath(new URL('../examples/studio', import.meta.url))
+  if (brief.locale || (!historical && !studio)) {
+    const missing = missingLocale(brief.locale || {})
+    if (missing.length) throw Error('Missing locale settings: ' + missing.join(', '))
+  }
+  return digest
 }
 function gate() {
   const digest = review()
@@ -37,31 +58,45 @@ function gate() {
   console.log('Approved scope matches ' + digest.slice(0, 12))
 }
 function run(dir, task) {
-  const result = spawnSync('npm', ['run', task], {
-    cwd: dir,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  })
+  const npm = process.env.npm_execpath
+  const result = spawnSync(
+    npm ? process.execPath : 'npm',
+    npm ? [npm, 'run', task] : ['run', task],
+    {
+      cwd: dir,
+      stdio: 'inherit',
+      shell: !npm && process.platform === 'win32',
+    },
+  )
   if (result.status !== 0) throw Error(dir + ' failed ' + task)
 }
 async function main([command, code, ...name]) {
   switch (command) {
     case 'interview': {
+      const { say, fa } = terminal()
       mkdirSync('design', { recursive: true })
       const brief = existsSync('design/brief.json') ? JSON.parse(read('brief.json')) : {}
       const io = createInterface({ input: process.stdin, output: process.stdout })
       try {
-        for (const [key, question] of Object.entries(prompts)) {
+        brief.locale ??= {}
+        for (const [key, question] of Object.entries({ ...prompts, ...regional })) {
+          const target = Object.hasOwn(regional, key) ? brief.locale : brief
           let answer
           do {
             answer =
               (
                 await io.question(
-                  question + (brief[key] ? ' [Enter to keep ' + brief[key] + ']' : '') + ' ',
+                  say(question) +
+                    (target[key]
+                      ? fa
+                        ? ' [برای حفظ مقدار قبلی Enter را بزنید]'
+                        : ' [Enter to keep ' + target[key] + ']'
+                      : '') +
+                    ' ',
                 )
-              ).trim() || brief[key]
+              ).trim() || target[key]
           } while (!answer)
-          brief[key] = answer
+          target[key] = answer
           save('brief.json', brief)
         }
       } finally {

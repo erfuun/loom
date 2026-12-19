@@ -34,7 +34,12 @@ export function consoleServer(root, config) {
         post = method === 'POST'
       if (get && p === '/api/session') {
         res.setHeader('Set-Cookie', 'loom=' + session + '; HttpOnly; SameSite=Strict; Path=/')
-        return { name: w.repo?.name, login: w.repo?.login, writes: w.repo?.writes === true }
+        return {
+          trackerPort: Number(process.env.TRACKER_PORT || 14311),
+          name: w.repo?.name,
+          login: w.repo?.login,
+          writes: w.repo?.writes === true,
+        }
       }
       ensure(headers.cookie?.split('; ').includes('loom=' + session), 'SESSION_REQUIRED', 401)
       if (get && p === '/api/repos')
@@ -125,7 +130,7 @@ export function consoleServer(root, config) {
   return server
 }
 if (import.meta.main) {
-  const port = Number(process.env.PORT || 4310)
+  const port = Number(process.env.PORT || 14310)
   const root =
     process.env.LOOM_HOME || fileURLToPath(new URL('../.loom/workspace/', import.meta.url))
   consoleServer(root).listen(port, process.env.CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1', () =>

@@ -1,0 +1,76 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url("/vazirmatn-arabic-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+html[lang="fa"] body {
+  font-family: Vazirmatn, system-ui, sans-serif;
+  line-height: 1.8;
+}
+html[lang="fa"] :lang(fa) {
+  letter-spacing: normal;
+}
+.switch {
+  font:
+    600 14px system-ui,
+    sans-serif;
+  min-height: 40px;
+  background: #f0f3ff;
+  color: #253ba1;
+  border: 1px solid #c4cef9;
+  padding: 6px 12px;
+  direction: ltr;
+}
+.switch:lang(fa) {
+  font-family: Vazirmatn, system-ui, sans-serif;
+}
+dialog button.switch:lang(en),
+dialog button.switch:lang(fa) {
+  float: inline-end;
+  margin-inline-start: 8px;
+}
+code,
+pre {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+input,
+textarea {
+  unicode-bidi: plaintext;
+}
+[dir="rtl"] .active {
+  box-shadow: inset -4px 0 #404acd;
+}
+header {
+  min-height: 68px;
+  height: auto;
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  header {
+    padding-block: 10px;
+    gap: 8px;
+  }
+  header strong {
+    font-size: 19px;
+  }
+  header a {
+    font-size: 13px;
+  }
+  .steps {
+    flex-wrap: wrap;
+  }
+  .steps span {
+    min-width: 3em;
+  }
+  header label {
+    margin-block: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto;
+  }
+}

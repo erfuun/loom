@@ -21,6 +21,13 @@ test('AC-14 only the owner can read saved views, concurrent edits cannot overwri
   }
   assert.equal((await call('issues')).status, 401)
   await call('session', { name: 'Ada' })
+  const original = 'مي‌روم كالا ۱۲٣ · API #42'
+  const created = await (
+    await call('issues', { title: original, assignee: 'Ada', label: 'Feature', priority: 'Low' })
+  ).json()
+  const results = await (await call('issues?q=' + encodeURIComponent('می روم کالا 123'))).json()
+  assert.equal(results.rows[0].id, created.id)
+  assert.equal(results.rows[0].title, original)
   const b = { version: 1, status: 'Done' }
   const writes = await Promise.all([call('issues/1', b, 'PATCH'), call('issues/1', b, 'PATCH')])
   assert.deepEqual(writes.map((r) => r.status).sort(), [200, 409])

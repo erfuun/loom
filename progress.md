@@ -16,3 +16,19 @@ Windows with Node 26.14.0, Git 2.56.1, Chrome and Kiri Docker 27.5.1.
 No publication. Local GitHub access is configured read-only in ignored state.
 Fixture identity selection is for synthetic data only. Local approval in the
 rehearsal cannot authorize external writes.
+
+## Bilingual checkpoint · a5db4e02af58
+
+Approval recorded in a4a4c5d. Both previews now use configurable ports, with
+defaults 14310 and 14311. GitHub remains read-only. No public deployment.
+
+| Scenarios | Observed proof |
+| --- | --- |
+| AC-20, AC-21 | npm run e2e --prefix app passed at 375 and 1440 px in Chrome. Checked RTL, LTR, a mixed-language draft, dialog switch, reload, keyboard submission, bundled font, overflow and selected axe rules. Captures in app/test-results. Live check followed the console link and verified both titles and a Persian digit search. |
+| AC-22, AC-23 | npm run verify passed 15 framework, 1 Studio and 11 application tests. Included Tehran New Year rollover, invalid date, original text preservation, normalization and static translation keys. |
+| AC-24 | Both discovery paths validate locale decisions. Tests blocked absent choices and a currency-only response. Synthetic contacts covered international phone notation, leading zero postal codes, invalid input and Persian addresses. |
+| AC-25 | npm run showcase generated an isolated private example, passed four browser journeys and captured both endpoints of each in .loom/lesson-1797708247119. Catalog tests rejected missing and empty translations. npm run rehearsal exercised the bilingual candidate, expected privacy failure, corrected candidate and data-preserving rollback. |
+
+Manual screen-reader and translation review, public search engine indexing and
+live GitHub Actions remain unverified. The generated example is private.
+No real contact records, currency conversion or external publication were used.

@@ -4,8 +4,12 @@ Use Node 24 LTS or 26 LTS, npm, Git, GitHub CLI, a running Docker daemon and Chr
 From the repository root run `npm ci`, `npm ci --prefix app` and `npm ci --prefix examples/studio`.
 Install the matching Chromium with `npx playwright install chromium` or set CHROMIUM.
 Run `npm run workspace` and `npm run tracker` in separate terminals. Open
-http://127.0.0.1:4310 for Loom and http://127.0.0.1:4311 for Thread.
+http://127.0.0.1:14310 for Loom and http://127.0.0.1:14311 for Thread.
 Use a trusted local machine. There is no public multi-user server login.
+
+Use the language switcher in the header or a dialog. See the
+[Persian and English guide](../docs/reference/persian.md) for CLI flags,
+Tehran time, search behavior and regional requirements.
 
 Start with [the rehearsal](../docs/tutorials/rehearsal.md). See
 [commands and API](../docs/reference/workspace.md), [private GitHub setup](../docs/how-to/github.md),

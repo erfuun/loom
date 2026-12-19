@@ -4,6 +4,32 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { once } from 'node:events'
 import { tracker } from './reference/server.mjs'
 import assert from 'node:assert/strict'
+export async function checkLanguage(page, output, app, width) {
+  await page.locator('html[lang=fa][dir=rtl]').waitFor()
+  assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/)
+  assert.ok(
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      return (
+        (await document.fonts.load('16px Vazirmatn', 'فارسی')).length > 0 &&
+        document.documentElement.scrollWidth <= innerWidth
+      )
+    }),
+  )
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze()
+  assert.deepEqual(
+    audit.violations
+      .filter((v) => ['critical', 'serious'].includes(v.impact))
+      .map((v) => [v.id, v.nodes[0].target]),
+    [],
+  )
+  if (output) {
+    mkdirSync(output, { recursive: true })
+    await page.screenshot({ path: output + '/' + app + '-fa-' + width + '.png', fullPage: true })
+  }
+}
 export async function browserTest(url, output, feature = true) {
   const executablePath =
     process.env.CHROMIUM ||
@@ -25,6 +51,16 @@ export async function browserTest(url, output, feature = true) {
       const page = await ctx.newPage()
       page.setDefaultTimeout(6000)
       await page.goto(url)
+      await page.getByRole('button', { name: 'ویرایش درخواست' }).waitFor()
+      await checkLanguage(page, output, 'tracker', width)
+      await page.locator('#add').click()
+      const draft = 'رفع خطای API در PR #42'
+      await page.locator('input[name=title]').fill(draft)
+      await page.locator('dialog .switch').click()
+      assert.equal(await page.locator('input[name=title]').inputValue(), draft)
+      await page.locator('#close').click()
+      await page.reload()
+      await page.locator('html[lang=en][dir=ltr]').waitFor()
       await page.getByRole('button', { name: 'Edit issue' }).waitFor()
       await page.getByRole('searchbox').fill('In review')
       await page.getByRole('heading', { name: 'Verify keyboard navigation' }).waitFor()

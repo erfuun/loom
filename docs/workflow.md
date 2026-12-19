@@ -34,6 +34,12 @@ Use the uppercase role as the suffix to LOOM_PROVIDER_ or LOOM_MODEL_. Model IDs
 
 For a handoff, run the command and read the printed task paths. Give each task.md to your chosen assistant. Ask it to produce only the JSON described at the end. Save the result in answer.json in the same directory, then run again. The pause is reported as a nonzero exit for unattended scripts. Invalid JSON can be corrected and resubmitted. Successful results are cached. No client-specific configuration is required for handoff.
 
+## Bilingual verification
+
+Follow the [Persian and English contract](reference/persian.md). The product
+report records regional choices before review. Both 375 and 1440 px journeys
+run in isolated containers for fa and en. The exported CI repeats the checks.
+
 ## Hooks and evidence
 
 Loom formats generated source in a temporary directory before review. It checks

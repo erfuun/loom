@@ -5,9 +5,23 @@ import { project } from './flow.mjs'
 import { command, clients } from './worker.mjs'
 import { digest } from './protocol.mjs'
 import { smoke, assemble, materialize } from './delivery.mjs'
-const [action = 'help', id, ...args] = process.argv.slice(2)
+import { terminal } from './terminal.mjs'
+const { args: parsed, fa, say } = terminal()
+const [action = 'help', id, ...args] = parsed
 const providers = [...Object.keys(clients), 'handoff']
-const help = `npm run loom -- COMMAND
+const help = fa
+  ? `npm run loom -- COMMAND --lang fa|en
+ doctor     بررسی ابزارها
+ new ID PROVIDER "IDEA"     ایجاد پروژه
+ run ID     ادامه
+ status ID     نمایش وضعیت
+ answer ID "ANSWER"     ثبت پاسخ
+ approve ID REVIEW_ID "OWNER"     ثبت تأیید مالک
+ export ID DIRECTORY     دریافت کد
+ deploy ID RELEASE_ID PORT     اجرای محلی
+ rollback ID     بازگشت به نسخهٔ قبلی
+ stop ID     توقف`
+  : `npm run loom -- COMMAND
   doctor
   new ID PROVIDER "project idea"     ${providers.join(' | ')}
   run ID                            resume through the next decision
@@ -64,7 +78,7 @@ async function main() {
         const io = createInterface({ input: process.stdin, output: process.stdout })
         try {
           idea = await io.question(
-            'What would you like to build, for whom, and what should they do first? ',
+            say('What do you want to build, for whom, and what should they do first?') + ' ',
           )
         } finally {
           io.close()
@@ -93,7 +107,7 @@ async function main() {
       if (digest(lockfile) !== s.release.lock) throw Error('Changed lockfile')
       const files = assemble(s.files, s.scope)
       for (const [name, content] of Object.entries(files))
-        if (readFileSync(join(s.release.dir, name), 'utf8') !== content)
+        if (!readFileSync(join(s.release.dir, name)).equals(Buffer.from(content)))
           throw Error('Changed build. Verify again.')
       mkdirSync(args[0])
       materialize(args[0], { ...files, 'package-lock.json': lockfile })
@@ -165,15 +179,26 @@ async function main() {
     default:
       throw Error(help)
   }
-  console.log(id, s.stage, '| provider', s.provider, '| calls', s.calls)
+  console.log(
+    id,
+    s.stage,
+    fa ? '| ابزار' : '| provider',
+    s.provider,
+    fa ? '| فراخوانی‌ها' : '| calls',
+    s.calls,
+  )
   if (s.stage === 'questions') console.log(JSON.stringify(s.pending, null, 2))
   if (s.stage === 'review')
-    console.log(JSON.stringify(s.scope, null, 2), '\nReview ID', digest(s.scope).slice(0, 12))
+    console.log(
+      JSON.stringify(s.scope, null, 2),
+      fa ? '\nشناسهٔ بررسی' : '\nReview ID',
+      digest(s.scope).slice(0, 12),
+    )
   if (s.stage === 'ready')
     console.log(
-      'Release ID',
+      fa ? 'شناسهٔ انتشار' : 'Release ID',
       digest(s.release).slice(0, 12),
-      '\nEvidence',
+      fa ? '\nشواهد' : '\nEvidence',
       join(root, 'evidence.json'),
     )
   if (s.stage === 'blocked') console.log(s.failure)

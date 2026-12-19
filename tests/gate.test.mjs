@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 const script = fileURLToPath(new URL('../scripts/loom.mjs', import.meta.url))
@@ -28,6 +28,20 @@ test('scope review blocks incomplete documents, stale IDs and changed requiremen
   write('plan.md', 'test AC-1')
   assert.throws(() => run('review'), /Resolve/)
   write('decisions.md', 'Free reservations')
+  assert.throws(() => run('review'), /Missing locale/)
+  const brief = JSON.parse(readFileSync(cwd + '/design/brief.json'))
+  brief.locale = {
+    calendar: 'Jalali',
+    timezone: 'Asia/Tehran',
+    digits: 'Persian',
+    pricing: 'toman',
+    contacts: 'none',
+    visibility: 'private',
+  }
+  write('brief.json', JSON.stringify(brief))
+  assert.throws(() => run('review'), /pricing/)
+  brief.locale.pricing = 'none'
+  write('brief.json', JSON.stringify(brief))
   const id = run('review').trim().split(' ').at(-1)
   assert.throws(() => run('gate'), /missing/)
   assert.throws(() => run('approve', 'invalid', 'Owner'), /REVIEW_ID/)

@@ -1,12 +1,16 @@
+import { init, t, bind, localized, digits, stamp, searchKey, problem } from './locale.js'
+init()
 const $ = (id) => document.getElementById(id)
 const el = (tag, text = '', cls = '') => {
   const n = document.createElement(tag)
+  if (['h1', 'p'].includes(tag)) n.dir = 'auto'
   n.className = cls
-  n.textContent = text
+  if (['pre', 'code'].includes(tag)) n.textContent = text
+  else if (text !== '') localized(n, text)
   return n
 }
 const notice = (text) => {
-  $('notice').textContent = text
+  localized($('notice'), typeof text === 'function' ? text : () => (text ? problem(text) : ''))
 }
 const button = (text, fn, cls = '') => {
   const b = el('button', text, cls)
@@ -51,11 +55,12 @@ async function api(path, method = 'GET', body, extra = {}) {
     body: JSON.stringify(body),
   })
   const x = await r.json()
-  if (!r.ok) throw Error(x.code.replaceAll('_', ' ') + '. Refresh to retry.')
+  if (!r.ok) throw Error(x.code)
   return x
 }
 function open(title) {
-  $('heading').textContent = title
+  localized($('heading'), title)
+  $('content').removeAttribute('data-localized')
   $('content').replaceChildren()
   if (!$('dialog').open) $('dialog').showModal()
   return $('content')
@@ -66,11 +71,11 @@ async function act(c, action, payload = {}, confirmation) {
   const path = 'changes/' + c.id + '/'
   if (!confirmation && ['publish', 'merge', 'deploy', 'rollback'].includes(action)) {
     const { preview, key } = await api(path + 'preview', 'POST', { action, payload })
-    const content = open('Confirm ' + action)
+    const content = open(() => t('Confirm') + ' ' + t(action))
     content.append(
       el('pre', JSON.stringify(preview, null, 2)),
       button(
-        'Confirm ' + action,
+        () => t('Confirm') + ' ' + t(action),
         () => {
           $('dialog').close()
           return act(c, action, payload, key)
@@ -82,7 +87,7 @@ async function act(c, action, payload = {}, confirmation) {
   }
   busy = true
   try {
-    notice('Working on ' + action + '…')
+    notice(() => t('Working on') + ' ' + t(action) + '…')
     let job = await api(path + action, action === 'scope' ? 'PUT' : 'POST', payload, {
       'if-match': String(c.version),
       'idempotency-key': crypto.randomUUID(),
@@ -101,14 +106,22 @@ async function act(c, action, payload = {}, confirmation) {
   }
 }
 function queue() {
-  const term = $('search').value.toLowerCase()
+  const term = searchKey($('search').value)
   const list = issues.filter(
     (c) =>
       c.repo === Number($('repo').value) &&
-      [c.title, c.number, c.state, ...c.labels].join(' ').toLowerCase().includes(term),
+      searchKey(
+        [
+          c.title,
+          c.number,
+          c.state,
+          ...c.labels,
+          ...[c.state, ...c.labels, ...(c.repo ? [] : [c.title])].map((x) => t(x, 'fa')),
+        ].join(' '),
+      ).includes(term),
   )
   $('queue').replaceChildren()
-  $('count').textContent = list.length
+  localized($('count'), () => digits(list.length))
   for (const c of list) {
     const b = button(
       '',
@@ -121,9 +134,9 @@ function queue() {
       c.id === selected ? 'selected' : '',
     )
     b.append(
-      el('small', '#' + c.number + '   ·   ' + c.state),
-      el('span', c.title),
-      el('small', c.labels.join(' · ')),
+      el('small', () => '⁦#' + digits(c.number) + '⁩' + ' · ' + t(c.state)),
+      el('span', () => (c.repo ? c.title : t(c.title))),
+      el('small', () => c.labels.map((x) => (c.repo ? x : t(x))).join(' · ')),
     )
     $('queue').append(b)
   }
@@ -140,24 +153,54 @@ function scope(root, c) {
   const card = panel(root, 'Scope review')
   if (c.scope) {
     for (const [k, v] of Object.entries(c.scope))
-      card.append(el('strong', k.toUpperCase(), 'meta'), el('p', v))
+      card.append(
+        el(
+          'strong',
+          {
+            outcome: 'Outcome',
+            exclusions: 'Out of scope',
+            criteria: 'Acceptance tests',
+            docs: 'Documentation impact',
+            rollback: 'Risk and rollback',
+          }[k],
+          'meta',
+        ),
+        el('p', () => v),
+      )
     card.append(el('code', c.digest))
   }
   const form = el('form')
   const draft = JSON.parse(sessionStorage.getItem(c.id) || 'null')
   for (const [i, name] of ['outcome', 'exclusions', 'criteria', 'docs', 'rollback'].entries()) {
-    const label = el(
-      'label',
-      ['Outcome', 'Out of scope', 'Acceptance tests', 'Documentation impact', 'Risk and rollback'][
-        i
-      ],
+    const label = el('label')
+    label.append(
+      el(
+        'span',
+        [
+          'Outcome',
+          'Out of scope',
+          'Acceptance tests',
+          'Documentation impact',
+          'Risk and rollback',
+        ][i],
+      ),
     )
     const input = el('textarea')
+    input.dir = 'auto'
     input.name = name
     input.required = true
     input.maxLength = 4000
     input.rows = 2
-    input.value = draft?.[name] ?? c.scope?.[name] ?? (c.id === '0-42' ? examples[i] : '')
+    input.value = draft?.[name] ?? c.scope?.[name] ?? ''
+    if (!draft && !c.scope && c.id === '0-42') {
+      let edited = false
+      input.oninput = () => {
+        edited = true
+      }
+      bind(input, (n) => {
+        if (!edited) n.value = t(examples[i])
+      })
+    }
     label.append(input)
     form.append(label)
   }
@@ -205,12 +248,17 @@ async function load() {
   top.append(
     el(
       'span',
-      (local ? 'LOCAL REHEARSAL' : 'GITHUB') + '  /  #' + c.number + '  ·  ' + c.labels.join(' · '),
+      () =>
+        t(local ? 'LOCAL REHEARSAL' : 'GITHUB') +
+        ' / ⁦#' +
+        digits(c.number) +
+        '⁩ · ' +
+        c.labels.map((x) => (local ? t(x) : x)).join(' · '),
       'meta',
     ),
     el('span', c.state, 'pill'),
   )
-  const title = el('h1', c.title)
+  const title = el('h1', () => (local ? t(c.title) : c.title))
   title.id = 'title'
   title.tabIndex = -1
   root.append(top, title)
@@ -219,7 +267,7 @@ async function load() {
     [c.pr?.url, 'View pull request'],
   ])
     if (url?.startsWith('https://github.com/')) {
-      const a = el('a', label + ' ↗ ')
+      const a = el('a', () => t(label) + ' ↗ ')
       a.href = url
       root.append(a)
     }
@@ -270,8 +318,10 @@ async function load() {
       if (action === 'approve')
         card.append(el('p', 'Review the scope below. Approval applies only to this revision.'))
       const reason = el('input')
-      reason.placeholder = 'Incident reason'
-      reason.setAttribute('aria-label', 'Incident reason')
+      bind(reason, (n) => {
+        n.placeholder = t('Incident reason')
+        n.setAttribute('aria-label', n.placeholder)
+      })
       if (action === 'rollback') card.append(reason)
       card.append(
         button(
@@ -295,12 +345,18 @@ async function load() {
   if (c.state === 'blocked')
     root.append(el('p', 'Repair limit reached. Review the failures and revise the scope.', 'bad'))
   if (c.checks.length) {
-    const card = panel(root, 'Checks · ' + c.head.slice(0, 9))
+    const card = panel(root, () => t('Checks') + ' · ⁦' + c.head.slice(0, 9) + '⁩')
     for (const g of c.checks) {
       const line = el('div', '', 'line')
       line.append(
         el('strong', g.name),
-        el('span', g.ok ? 'Passed' : g.reason, g.ok ? 'good' : 'bad'),
+        el(
+          'span',
+          g.ok
+            ? 'Passed'
+            : () => (g.reason === g.name + ' failed' ? t('Check failed') : t(g.reason)),
+          g.ok ? 'good' : 'bad',
+        ),
       )
       card.append(line)
     }
@@ -312,8 +368,8 @@ async function load() {
   for (const e of c.events) {
     const item = el('div', '', 'event')
     item.append(
-      el('strong', e.action + ' · ' + e.actor),
-      el('small', new Date(e.at).toLocaleString()),
+      el('strong', () => t(e.action) + ' · ' + t(e.actor)),
+      el('small', () => stamp(e.at)),
     )
     if (e.body) item.append(el('pre', e.body))
     if (Object.keys(e.detail).length) item.append(details('Evidence', e.detail))
@@ -332,15 +388,18 @@ async function listRemote(cursor = 1) {
   if (!result.rows.length) box.append(el('p', 'No issues on this page.'))
   for (const i of result.rows)
     box.append(
-      button('#' + i.number + ' ' + i.title, async () => {
-        const c = await api('repos/' + i.repo + '/import?cursor=' + cursor, 'POST', {
-          number: i.number,
-        })
-        selected = c.id
-        $('dialog').close()
-        document.body.classList.add('open')
-        await load()
-      }),
+      button(
+        () => '#' + digits(i.number) + ' ' + i.title,
+        async () => {
+          const c = await api('repos/' + i.repo + '/import?cursor=' + cursor, 'POST', {
+            number: i.number,
+          })
+          selected = c.id
+          $('dialog').close()
+          document.body.classList.add('open')
+          await load()
+        },
+      ),
     )
   if (result.next) box.append(button('Next page', () => listRemote(result.next)))
 }
@@ -349,9 +408,15 @@ $('search').oninput = queue
 $('repo').onchange = load
 $('import').onclick = () =>
   listRemote().catch((e) => {
-    $('content').textContent = e.message
+    localized($('content'), () => problem(e.message))
   })
-csrf = (await api('token')).csrf
-session = await api('session')
-for (const r of await api('repos')) $('repo').add(new Option(r.name, r.id))
-await load()
+try {
+  csrf = (await api('token')).csrf
+  session = await api('session')
+  $('tracker').href = 'http://127.0.0.1:' + session.trackerPort
+  for (const r of await api('repos'))
+    $('repo').add(localized(new Option('', r.id), () => (r.id ? r.name : t(r.name))))
+  await load()
+} catch (e) {
+  notice(e.message)
+}

@@ -4,6 +4,8 @@ description: Take a web product from conversation through human review, structur
 ---
 Read AGENTS.md. Identify the project ID and use node engine/cli.mjs status ID before resuming. Keep personal data out of IDs and briefs.
 
+For a new site ask about calendars, time zones, digits, pricing units and conversions, Iranian contact fields, retention and page visibility. Never infer currency or data collection from language. Require the product worker to return locale decisions and verify both languages in release evidence.
+
 1. Collect one concise brief and choose a route. In an editor use node engine/cli.mjs new ID handoff "brief". For approved automation replace handoff with the authorized provider. Confirm that the delivery constraints in README.md fit. If they do not, explain the mismatch before proposing a narrower milestone.
 2. Run node engine/cli.mjs run ID. When task paths are printed, read only those task.md files. Use the assigned role and schema. Write the JSON result to answer.json in that job directory, without code fences. A single assistant may do this sequentially. If delegated, give each worker exactly one job folder. Never claim separate agents ran when you filled jobs yourself. Run again after the current group completes.
 3. At questions, group related decisions in plain language. If more than three, collect answers over multiple conversation turns before recording a single complete reply with node engine/cli.mjs answer ID "answers". Run again. Avoid repeated questions.

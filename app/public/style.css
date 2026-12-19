@@ -30,7 +30,7 @@ a {
   text-underline-offset: 4px;
 }
 header a {
-  margin-left: auto;
+  margin-inline-start: auto;
   text-decoration: none;
   font-weight: 600;
 }
@@ -51,7 +51,7 @@ header a {
 }
 aside {
   background: #f7f8fb;
-  border-right: 1px solid #e3e7ed;
+  border-inline-end: 1px solid #e3e7ed;
   padding: 28px 20px;
 }
 main {
@@ -145,7 +145,7 @@ small {
   background: transparent;
   border-color: transparent;
   display: grid;
-  text-align: left;
+  text-align: start;
   gap: 6px;
   margin-top: 5px;
   font-size: 14px;
@@ -153,7 +153,7 @@ small {
 nav small {
   font-weight: 450;
 }
-nav .selected {
+#queue .selected {
   background: #e6ecff;
   color: #233fa4;
   border-color: #ccd7ff;

@@ -2,6 +2,12 @@
 
 Start with a product idea. A team of specialized workers proposes a scope, waits for the owner, builds a web application and reviews its own work. A local controller owns the project state and checks. You choose which AI tools supply the workers.
 
+## فارسی و English
+
+برای شروع، [راهنمای فارسی و انگلیسی](docs/reference/persian.md) را بخوانید.
+Loom and Thread open in Persian. Use the language button for English.
+See [locale settings and delivery checks](docs/reference/persian.md).
+
 ## Local development workspace
 
 Run `npm run workspace` and `npm run tracker` after installing dependencies.

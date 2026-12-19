@@ -26,7 +26,7 @@ label {
   margin-bottom: 10px;
 }
 header label {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 main {
   width: min(90%, 1170px);
@@ -108,7 +108,7 @@ dialog::backdrop {
   border: none;
   border-radius: 0;
   border-bottom: 1px solid #e5e7ef;
-  text-align: left;
+  text-align: start;
   padding: 18px 22px;
 }
 .active {
@@ -139,8 +139,8 @@ h2 {
   color: #884019;
 }
 #detail p {
-  border-left: 2px solid #dde1eb;
-  padding-left: 12px;
+  border-inline-start: 2px solid #dde1eb;
+  padding-inline-start: 12px;
 }
 @media (max-width: 760px) {
   .columns {

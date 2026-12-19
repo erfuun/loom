@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { serve, requireThat as ok } from './http.mjs'
 import { enabled, listViews } from './views.mjs'
+import { searchKey, t } from './public/locale.js'
 const users = ['Ada', 'Sam', 'Jo']
 const text = (v, n = 150) => {
   ok(typeof v === 'string' && v.trim() && v.length <= n, 422, 'INVALID_TEXT')
@@ -13,10 +14,30 @@ const valid = (v, choices) => {
 }
 export function tracker(path) {
   const db = new DatabaseSync(path)
+  db.function(
+    'normalize_search',
+    { deterministic: true },
+    (title, status, label, assignee, priority, id) =>
+      searchKey(
+        [
+          title,
+          status,
+          label,
+          assignee,
+          priority,
+          id,
+          t(status),
+          t(priority),
+          t(label),
+          id <= 4 ? t(title) : '',
+        ].join(' '),
+      ),
+  )
   db.exec(`PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3000;
 CREATE TABLE IF NOT EXISTS members(name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY,title TEXT,status TEXT,priority TEXT,assignee TEXT,label TEXT,version INTEGER);
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,issue INTEGER REFERENCES issues,actor TEXT,note TEXT,at INTEGER);
+CREATE TABLE IF NOT EXISTS activity_type(id INTEGER PRIMARY KEY REFERENCES history,kind TEXT);
 CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT,PRIMARY KEY(owner,name));`)
   if (!db.prepare('PRAGMA user_version').get().user_version) {
     db.exec(
@@ -43,8 +64,12 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
       .all()
       .map((m) => m.name)
   const issue = (id) => db.prepare('SELECT * FROM issues WHERE id=?').get(id)
-  const note = (id, user, msg) =>
-    db.prepare('INSERT INTO history VALUES(NULL,?,?,?,?)').run(id, user, msg, Date.now())
+  const note = (id, user, msg, kind = 'comment') => {
+    const row = db
+      .prepare('INSERT INTO history VALUES(NULL,?,?,?,?)')
+      .run(id, user, msg, Date.now())
+    db.prepare('INSERT INTO activity_type VALUES(?,?)').run(row.lastInsertRowid, kind)
+  }
   const server = serve(
     new URL('./public/', import.meta.url),
     ({ p, method, body: b, headers, res, query }) => {
@@ -95,10 +120,10 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
         }
       }
       if (p === '/api/issues' && method === 'GET') {
-        const term = (query.get('q') || '').toLowerCase()
+        const term = searchKey(query.get('q') || '')
         const rows = db
           .prepare(
-            "SELECT * FROM issues WHERE instr(lower(title||' '||status||' '||label||' '||assignee||' '||priority),?)>0 ORDER BY id DESC LIMIT 100 OFFSET ?",
+            'SELECT * FROM issues WHERE instr(normalize_search(title,status,label,assignee,priority,id),?)>0 ORDER BY id DESC LIMIT 100 OFFSET ?',
           )
           .all(term, Math.max(0, Number(query.get('offset')) || 0))
         return { user, members: members(), rows, enabled }
@@ -109,7 +134,11 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
         if (method === 'GET')
           return {
             ...row,
-            history: db.prepare('SELECT * FROM history WHERE issue=? ORDER BY id').all(row.id),
+            history: db
+              .prepare(
+                'SELECT * FROM history LEFT JOIN activity_type USING(id) WHERE issue=? ORDER BY id',
+              )
+              .all(row.id),
           }
         if (method === 'POST' && m[2]) {
           note(row.id, user, text(b.note, 1000))
@@ -130,7 +159,7 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
             409,
             'STALE_VERSION',
           )
-          note(row.id, user, [status, assignee, label, priority].join(' · '))
+          note(row.id, user, [status, assignee, label, priority].join(' · '), 'edit')
           return issue(row.id)
         }
       }
@@ -143,7 +172,7 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
             valid(b.assignee, members()),
             text(b.label, 40),
           ).lastInsertRowid
-        note(id, user, 'Created issue')
+        note(id, user, 'Created issue', 'create')
         res.statusCode = 201
         return issue(id)
       }
@@ -155,7 +184,7 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
 }
 if (import.meta.main)
   tracker(process.env.DB_PATH || 'tracker.sqlite').listen(
-    Number(process.env.PORT || 4311),
+    Number(process.env.PORT || 14311),
     process.env.CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1',
     () => console.log('Tracker ready'),
   )

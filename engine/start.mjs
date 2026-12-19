@@ -2,8 +2,10 @@ import { createInterface } from 'node:readline/promises'
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { digest } from './protocol.mjs'
+import { terminal } from './terminal.mjs'
+const { fa, say } = terminal()
 const io = createInterface({ input: process.stdin, output: process.stdout })
-const ask = async (q) => (await io.question(q + ' ')).trim()
+const ask = async (q) => (await io.question(say(q) + ' ')).trim()
 try {
   const id = await ask(
     'Project ID (lowercase letters, digits and hyphens, starting with a letter)?',
@@ -39,7 +41,11 @@ try {
       const code = state.stage === 'review' && digest(state.scope).slice(0, 12)
       const answer = await ask(
         code
-          ? 'Type approve ' + code + ' or describe changes. Enter pauses.'
+          ? fa
+            ? 'برای تأیید عبارت ⁦approve ' +
+              code +
+              '⁩ را وارد کنید یا تغییرات را بنویسید. برای توقف Enter را بزنید.'
+            : 'Type approve ' + code + ' or describe changes. Enter pauses.'
           : 'Answer the questions or revise scope. Enter pauses.',
       )
       if (!answer) break
@@ -49,13 +55,17 @@ try {
     } else {
       if (state.stage === 'ready')
         console.log(
-          'Use npm run loom -- export ' + id + ' NEW_DIRECTORY to take the source with you.',
+          fa
+            ? 'برای دریافت کد، این دستور را اجرا کنید\n npm run loom -- export ' +
+                id +
+                ' NEW_DIRECTORY'
+            : 'Use npm run loom -- export ' + id + ' NEW_DIRECTORY to take the source with you.',
         )
       break
     }
   }
 } catch (e) {
-  console.error(e.message)
+  console.error(say(e.message))
   process.exitCode = 1
 } finally {
   io.close()

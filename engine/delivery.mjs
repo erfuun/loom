@@ -1,5 +1,6 @@
 import { writeFileSync, mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { validateCatalog } from './locale-policy.mjs'
 import { browse } from './browser.mjs'
 import { command } from './worker.mjs'
 import { digest, read } from './protocol.mjs'
@@ -47,7 +48,7 @@ EXPOSE 3000
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"
 CMD ["npm","start"]
 `
-const ci = `name: Verify application
+const ci = (visibility) => `name: Verify application
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -76,6 +77,20 @@ jobs:
             sleep 1
           done
           exit 1
+      - run: npm install --prefix .github/loom --ignore-scripts --no-save playwright@1.66.1 @axe-core/playwright@4.14.1
+      - run: .github/loom/node_modules/.bin/playwright install --with-deps chromium
+      - run: |
+          for language in fa en; do
+            for width in 375 1440; do
+              id=$(docker run -d --cap-drop=ALL -p 127.0.0.1::3000 candidate)
+              trap 'docker rm -f "$id"' EXIT
+              url=http://$(docker port "$id" 3000/tcp)
+              curl --retry 12 --retry-connrefused --retry-delay 1 -fsS "$url/health"
+              node .github/loom/browser.mjs "$url" "$width" "$language" ${visibility}
+              docker rm -f "$id"
+              trap - EXIT
+            done
+          done
       - if: github.event_name == 'workflow_dispatch'
         run: docker save candidate | gzip > image.tar.gz
       - if: github.event_name == 'workflow_dispatch'
@@ -87,6 +102,10 @@ jobs:
 export function assemble(files, scope) {
   for (const path of ['README.md', 'ops/RUNBOOK.md'])
     if (!files[path]?.trim()) throw Error('Missing documentation ' + path)
+  validateCatalog(JSON.parse(files['web/messages.json'] || '{}'))
+  const visibility = scope.product.locale.visibility
+  if (!['public', 'private', 'mixed'].includes(visibility))
+    throw Error('Choose public, private or mixed visibility')
   const manifest = JSON.parse(files['package.json'])
   const expected = Object.fromEntries(scope.research.packages.map((p) => [p.name, p.version]))
   for (const key of Object.keys(manifest))
@@ -128,7 +147,14 @@ export function assemble(files, scope) {
     Dockerfile: dockerfile,
     '.dockerignore': '.git\n.env*\n*.sqlite*\n.github\n',
     '.gitignore': 'node_modules/\n.env*\n*.sqlite*\n',
-    '.github/workflows/verify.yml': ci,
+    '.github/workflows/verify.yml': ci(visibility),
+    '.github/loom/browser.mjs': read('./browser.mjs'),
+    '.github/loom/locale-policy.mjs': read('./locale-policy.mjs'),
+    'loom-locale.mjs': read('./locale-policy.mjs'),
+    'web/vazirmatn.woff2': readFileSync(
+      new URL('../app/reference/public/vazirmatn-arabic-wght-normal.woff2', import.meta.url),
+    ),
+    'web/Vazirmatn-LICENSE': read('../app/reference/public/LICENSE'),
   }
 }
 export function materialize(dir, files) {
@@ -197,24 +223,34 @@ export async function verify(root, files, scope) {
     throw Error('Provide tests/journey.json with click and final text assertion')
   const browser = []
   let health
-  for (const width of [375, 1440]) {
-    const id = await command('docker', [
-      'run',
-      '-d',
-      '--cap-drop=ALL',
-      '--security-opt=no-new-privileges',
-      '-p',
-      '127.0.0.1::3000',
-      image,
-    ])
-    try {
-      health = await smoke(id)
-      const address = await command('docker', ['port', id, '3000/tcp'])
-      browser.push(await browse('http://' + address, root, journey, width))
-    } finally {
-      await command('docker', ['rm', '-f', id])
+  for (const lang of ['fa', 'en'])
+    for (const width of [375, 1440]) {
+      const id = await command('docker', [
+        'run',
+        '-d',
+        '--cap-drop=ALL',
+        '--security-opt=no-new-privileges',
+        '-p',
+        '127.0.0.1::3000',
+        image,
+      ])
+      try {
+        health = await smoke(id)
+        const address = await command('docker', ['port', id, '3000/tcp'])
+        browser.push(
+          await browse(
+            'http://' + address,
+            root,
+            journey,
+            width,
+            lang,
+            scope.product.locale.visibility,
+          ),
+        )
+      } finally {
+        await command('docker', ['rm', '-f', id])
+      }
     }
-  }
   return {
     dir,
     tag,

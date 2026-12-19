@@ -1,10 +1,19 @@
 import { read, lanes } from './protocol.mjs'
+import { booking, messages } from './booking.mjs'
 const sample = (file) => read('../examples/studio/' + file)
 export const idea = 'A campus radio booth booking service for tomorrow. Local classroom demo only.'
 export const fixture = async (role, input) => {
   const report = { report: sample('design/decisions.md'), questions: [] }
   const pkg = JSON.parse(sample('package.json'))
-  if (role === 'product')
+  if (role === 'product') {
+    report.locale = {
+      calendar: 'Gregorian',
+      timezone: 'UTC',
+      digits: 'Persian in fa, Latin in en',
+      pricing: 'none',
+      contacts: 'none',
+      visibility: 'private',
+    }
     return input.answers.length
       ? report
       : {
@@ -18,6 +27,7 @@ export const fixture = async (role, input) => {
             },
           ],
         }
+  }
   if (role === 'experience')
     return { ...report, report: 'Radio poster, compact time grid, live region for conflicts.' }
   if (role === 'research')
@@ -41,16 +51,21 @@ export const fixture = async (role, input) => {
       })),
     }
   const files = {
-    web: { 'web/index.html': sample('public/index.html') },
+    web: { 'web/index.html': booking, 'web/messages.json': JSON.stringify(messages) },
     server: {
       'server/api.ts': sample('api.ts'),
-      'server/server.ts': sample('server.ts').replace('./public/', '../web/'),
+      'server/server.ts': sample('server.ts')
+        .replace('./public/', '../web/')
+        .replace(
+          "app.get('/',",
+          "app.get('/vazirmatn.woff2',c=>c.body(readFileSync(new URL('../web/vazirmatn.woff2',import.meta.url)),200,{'Content-Type':'font/woff2'}))\napp.get('/',",
+        ),
     },
     tests: {
       'tests/journey.json': JSON.stringify([
         { action: 'click', selector: '#slots button:first-child' },
         { action: 'click', selector: '#confirm' },
-        { action: 'text', selector: '#status', value: 'Reserved for' },
+        { action: 'text', selector: '#status', value: 'Reserved for', fa: 'رزرو شد' },
       ]),
       'tests/test.ts': sample('test.ts').replace('./api.ts', '../server/api.ts'),
     },

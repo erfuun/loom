@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
+import { checkLanguage } from './browser.mjs'
 import { consoleServer } from './server.mjs'
 const root = mkdtempSync(join(tmpdir(), 'loom-browser-'))
 const server = consoleServer(root).listen(0, '127.0.0.1')
@@ -23,8 +24,22 @@ try {
     page.setDefaultTimeout(6000)
     page.on('pageerror', (e) => console.log(e.message))
     await page.goto('http://127.0.0.1:' + server.address().port)
-    await page.getByRole('button', { name: /Save my Needs/ }).click()
+    await page.getByRole('button', { name: /ذخیرهٔ فیلتر/ }).waitFor()
+    await page.getByRole('searchbox').fill('۴۲')
+    assert.equal(await page.locator('#queue button').count(), 1)
+    await page.getByRole('searchbox').fill('')
+    await page.getByRole('button', { name: /ذخیرهٔ فیلتر/ }).click()
+    await page.locator('textarea[name=outcome]').waitFor()
+    await checkLanguage(page, 'test-results', 'console', width)
+    const draft = 'رفع خطای API در PR #42'
+    await page.locator('textarea[name=outcome]').fill(draft)
+    await page.locator('header .switch').click()
+    assert.equal(await page.locator('textarea[name=outcome]').inputValue(), draft)
     await page.getByRole('heading', { name: 'Scope review' }).waitFor()
+    await page.reload()
+    await page.locator('html[lang=en][dir=ltr]').waitFor()
+    if (width === 375) await page.getByRole('button', { name: /Save my Needs/ }).click()
+    assert.equal(await page.locator('textarea[name=outcome]').inputValue(), draft)
     await page.screenshot({ path: 'test-results/console-' + width + '.png' })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const audit = await new AxeBuilder({ page })

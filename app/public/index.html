@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom · Change workspace</title><link rel="stylesheet" href="/style.css"><script type="module" src="/client.js"></script></head>
-<body><header><strong><span class="logo">◩</span> Loom</strong><span class="crumb">/ &nbsp; Change workspace</span><a href="http://127.0.0.1:4311" target="_blank" rel="noreferrer">Open tracker ↗</a><span class="identity">Local</span></header>
-<div class="layout"><aside><label for="repo">REPOSITORY</label><select id="repo"></select><button id="import" hidden type="button">Import GitHub issues</button><hr>
-<div class="line"><h2>Issues</h2><span id="count"></span></div>
-<input type="search" id="search" aria-label="Filter issues" placeholder="Search issues or labels"><nav aria-label="Issue list" id="queue"></nav>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title data-i18n="Loom · Change workspace">لوم · فضای کار تغییرات</title><link rel="stylesheet" href="/style.css"><script type="module" src="/client.js"></script><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/locale.css"></head>
+<body><header><strong><span class="logo">◩</span> Loom</strong><span class="crumb" data-i18n="Change workspace">فضای کار تغییرات</span><a id="tracker" href="http://127.0.0.1:14311" target="_blank" rel="noreferrer" data-i18n="Open tracker ↗">پیگیری پروژه ↖</a><span class="identity" data-i18n="Local">محلی</span><button class="switch" type="button" lang="en">English</button></header>
+<div class="layout"><aside><label for="repo" data-i18n="REPOSITORY">مخزن</label><select id="repo"></select><button id="import" hidden type="button" data-i18n="Import GitHub issues">دریافت درخواست‌ها از گیت‌هاب</button><hr>
+<div class="line"><h2 data-i18n="Issues">درخواست‌ها</h2><span id="count"></span></div>
+<input type="search" id="search" data-label="Filter issues" aria-label="جست‌وجوی درخواست‌ها" data-hint="Search issues or labels" placeholder="جست‌وجوی درخواست یا برچسب"><nav data-label="Issue list" aria-label="فهرست درخواست‌ها" id="queue"></nav>
 </aside>
-<main id="main"><button id="back" type="button">← All issues</button><div id="notice" role="status">Loading workspace…</div><article id="change"></article></main></div>
-<dialog id="dialog"><h2 id="heading">Review action</h2><div id="content"></div><button type="button" id="dismiss">Close</button></dialog></body></html>
+<main id="main"><button id="back" type="button" data-i18n="← All issues">همهٔ درخواست‌ها →</button><div id="notice" role="status" >در حال بارگذاری فضای کار…</div><article id="change"></article></main></div>
+<dialog id="dialog"><button class="switch" type="button" lang="en">English</button><h2 id="heading" data-i18n="Review action">بررسی عملیات</h2><div id="content"></div><button type="button" id="dismiss" data-i18n="Close">بستن</button></dialog></body></html>

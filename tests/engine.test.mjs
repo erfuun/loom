@@ -119,7 +119,18 @@ for (const [provider, bin, body] of [
   ['opencode', 'opencode', (x) => x],
 ])
   test(provider + ' adapter builds a command and parses a sample response', () => {
-    const value = { report: 'ok', questions: [] }
+    const value = {
+      report: 'ok',
+      questions: [],
+      locale: {
+        calendar: 'Gregorian',
+        timezone: 'UTC',
+        digits: 'Latin',
+        pricing: 'none',
+        contacts: 'none',
+        visibility: 'private',
+      },
+    }
     const [name, args] = adapter(provider, 'product', 'example-model')
     assert.equal(name, bin)
     assert.ok(args.includes('example-model'))

@@ -200,7 +200,7 @@ export class Workspace {
           409,
         )
       const image = rollback ? previous.image : c.image
-      const port = current?.port || 4312
+      const port = current?.port || Number(process.env.DEPLOY_PORT || 14312)
       const container = await activate(c.repo, image, port, current?.container)
       data = { image, container, port, reason: rollback ? body.reason : 'deploy' }
       this.db

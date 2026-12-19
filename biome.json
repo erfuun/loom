@@ -1,5 +1,5 @@
 {
-  "files": { "includes": ["**", "!**/*.md", "!**/package-lock.json"] },
+  "files": { "includes": ["**", "!**/*.md", "!**/package-lock.json", "!!**/dist"] },
   "formatter": { "indentStyle": "space", "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
   "linter": { "rules": { "preset": "recommended" } }

@@ -10,6 +10,7 @@ export function serve(root, api) {
     const send = (status, body, type = 'application/json') => {
       res.writeHead(status, {
         'Content-Type': type,
+        'X-Robots-Tag': 'noindex, nofollow',
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy':
@@ -30,6 +31,14 @@ export function serve(root, api) {
       if (req.method === 'GET') {
         if (p === '/health' || p === '/ready') return send(200, { ready: true })
         if (p === '/api/token') return send(200, { csrf })
+        const shared = {
+          '/locale.js': 'text/javascript; charset=utf-8',
+          '/vazirmatn-arabic-wght-normal.woff2': 'font/woff2',
+          '/LICENSE': 'text/plain',
+          '/locale.css': 'text/css',
+        }
+        if (Object.hasOwn(shared, p))
+          return send(200, readFileSync(new URL('./public' + p, import.meta.url)), shared[p])
         const types = {
           '/': 'text/html; charset=utf-8',
           '/client.js': 'text/javascript',

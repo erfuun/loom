@@ -1,11 +1,14 @@
+import { init, t, bind, localized, digits, stamp, problem } from './locale.js'
+init()
 const $ = (id) => document.getElementById(id)
-const csrf = (await (await fetch('/api/token')).json()).csrf
+let csrf
 let current,
   selected,
   seq = 0
 function el(tag, text) {
   const e = document.createElement(tag)
-  e.textContent = text
+  if (['h2', 'strong'].includes(tag)) e.dir = 'auto'
+  if (text) localized(e, text)
   return e
 }
 function button(text, action) {
@@ -25,12 +28,14 @@ async function api(path, method = 'GET', body) {
   return x
 }
 window.onunhandledrejection = (e) => {
-  $('message').textContent = e.reason.message
+  localized($('message'), () => problem(e.reason.message))
 }
 function field(root, key, value, options) {
-  const label = el('label', key[0].toUpperCase() + key.slice(1))
+  const label = el('label', '')
+  label.append(el('span', key[0].toUpperCase() + key.slice(1)))
   const node = el(options ? 'select' : 'input', '')
-  for (const v of options || []) node.add(new Option(v, v))
+  for (const v of options || []) node.add(localized(new Option('', v), v))
+  if (!options) node.dir = 'auto'
   node.name = key
   node.value = value
   node.required = true
@@ -38,7 +43,7 @@ function field(root, key, value, options) {
   root.append(label)
 }
 function edit(title, fields, save) {
-  $('heading').textContent = title
+  localized($('heading'), title)
   $('fields').replaceChildren()
   for (const f of fields) field($('fields'), ...f)
   $('dialog').showModal()
@@ -51,7 +56,7 @@ function edit(title, fields, save) {
       $('dialog').close()
       await refresh()
     } catch (err) {
-      $('heading').textContent = err.message
+      localized($('heading'), () => problem(err.message))
     } finally {
       b.disabled = false
     }
@@ -82,7 +87,7 @@ async function refresh() {
   const data = await api('issues?q=' + encodeURIComponent($('q').value))
   if (n !== seq) return
   current = data
-  $('message').textContent = ''
+  localized($('message'), '')
   $('list').replaceChildren()
   $('views').replaceChildren()
   $('detail').replaceChildren()
@@ -95,12 +100,15 @@ async function refresh() {
         await api('views', 'DELETE', { name: view.name })
         await refresh()
       })
-      remove.setAttribute('aria-label', 'Delete view ' + view.name)
+      bind(remove, (n) => n.setAttribute('aria-label', t('Delete view') + ' ' + view.name))
       $('views').append(
-        button(view.name, () => {
-          $('q').value = view.filter
-          refresh()
-        }),
+        button(
+          () => view.name,
+          () => {
+            $('q').value = view.filter
+            refresh()
+          },
+        ),
         remove,
       )
     }
@@ -108,10 +116,13 @@ async function refresh() {
     for (const name of ['Sam', 'Jo']) {
       const add = !data.members.includes(name)
       $('team').append(
-        button((add ? 'Add ' : 'Remove ') + name, async () => {
-          await api('members', 'POST', { name, add })
-          await refresh()
-        }),
+        button(
+          () => t(add ? 'Add' : 'Remove') + ' ' + name,
+          async () => {
+            await api('members', 'POST', { name, add })
+            await refresh()
+          },
+        ),
       )
     }
   if (!data.rows.some((r) => r.id === selected)) selected = data.rows[0]?.id
@@ -123,21 +134,21 @@ async function refresh() {
     })
     row.className = 'row' + (selected === r.id ? ' active' : '')
     row.append(
-      el('small', '#' + r.id + '   /   ' + r.status + '   ·   ' + r.priority),
-      el('strong', r.title),
-      el('small', r.label + '    ·    ' + r.assignee),
+      el('small', () => '⁦#' + digits(r.id) + '⁩ / ' + t(r.status) + ' · ' + t(r.priority)),
+      el('strong', () => (r.id <= 4 ? t(r.title) : r.title)),
+      el('small', () => (r.id <= 4 ? t(r.label) : r.label) + ' · ' + r.assignee),
     )
     $('list').append(row)
   }
   if (!selected) {
-    $('message').textContent = 'No matching issues.'
+    localized($('message'), 'No matching issues.')
     return
   }
   const r = await api('issues/' + selected)
   if (n !== seq) return
   const d = $('detail')
   d.tabIndex = -1
-  d.append(el('h2', r.title))
+  d.append(el('h2', () => (r.id <= 4 ? t(r.title) : r.title)))
   if ([r.assignee, 'Ada'].includes(data.user))
     d.append(
       button('Edit issue', () =>
@@ -149,7 +160,25 @@ async function refresh() {
       ),
     )
   d.append(el('h3', 'Activity'))
-  for (const h of r.history) d.append(el('p', h.actor + ' · ' + h.note))
+  for (const h of r.history) {
+    const block = el('p', '')
+    const note = el('bdi', () =>
+      h.kind === 'create'
+        ? t('Created issue')
+        : h.kind === 'edit'
+          ? h.note
+              .split(' · ')
+              .map((x, i) => (i === 0 || i === 3 ? t(x) : x))
+              .join(' · ')
+          : h.note,
+    )
+    block.append(
+      el('small', () => h.actor + ' · ' + stamp(h.at)),
+      document.createElement('br'),
+      note,
+    )
+    d.append(block)
+  }
   const form = el('form', '')
   field(form, 'comment', '')
   const post = el('button', 'Post comment')
@@ -173,4 +202,9 @@ $('user').onchange = async () => {
   selected = null
   await refresh()
 }
-await $('user').onchange()
+try {
+  csrf = (await (await fetch('/api/token')).json()).csrf
+  await $('user').onchange()
+} catch (e) {
+  localized($('message'), () => problem(e.message))
+}
