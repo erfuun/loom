@@ -1,0 +1,11 @@
+{
+  "name": "loom-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs",
+    "check": "node --check server.mjs && node --check public/client.js",
+    "build": "node --check public/client.js && node --check server.mjs"
+  }
+}

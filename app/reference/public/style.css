@@ -1,0 +1,155 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f6f7fb;
+  color: #19243b;
+  font:
+    15px / 1.55 system-ui,
+    sans-serif;
+}
+header {
+  background: #172342;
+  color: white;
+  padding: 18px 5%;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+header strong {
+  font-size: 21px;
+}
+label {
+  display: block;
+  margin-bottom: 10px;
+}
+header label {
+  margin-left: auto;
+}
+main {
+  width: min(90%, 1170px);
+  margin: 42px auto;
+}
+h1 {
+  font-size: 36px;
+  letter-spacing: -1px;
+  margin: 5px 0 24px;
+}
+.eyebrow,
+small {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.7px;
+  color: #52617a;
+}
+button,
+input,
+select,
+textarea {
+  background: white;
+  border: 1px solid #c7cede;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: inherit;
+  color: #23324c;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  font-weight: 550;
+}
+.primary {
+  background: #404acd;
+  color: white;
+  border-color: #404acd;
+}
+.actions,
+#views {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+#q {
+  flex: 1;
+  min-width: 160px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 24px;
+}
+section,
+dialog {
+  background: white;
+  border: 1px solid #dde1eb;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  padding: 22px;
+}
+dialog {
+  width: min(460px, 95%);
+}
+dialog::backdrop {
+  background: #17234266;
+}
+#list {
+  padding: 0;
+  align-self: start;
+  overflow: hidden;
+}
+.row {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid #e5e7ef;
+  text-align: left;
+  padding: 18px 22px;
+}
+.active {
+  background: #eef0ff;
+  box-shadow: inset 4px 0 #404acd;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+:focus-visible {
+  outline: 3px solid #cf6500;
+  outline-offset: 2px;
+}
+
+section input,
+section select,
+dialog input,
+dialog select {
+  width: 100%;
+}
+#team {
+  margin-top: 20px;
+}
+h2 {
+  margin-top: 0;
+}
+#message {
+  color: #884019;
+}
+#detail p {
+  border-left: 2px solid #dde1eb;
+  padding-left: 12px;
+}
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  main {
+    margin-top: 20px;
+  }
+  header label {
+    margin: 0;
+  }
+}

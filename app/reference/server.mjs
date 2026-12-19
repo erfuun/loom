@@ -1,0 +1,161 @@
+import { DatabaseSync } from 'node:sqlite'
+import { randomUUID } from 'node:crypto'
+import { serve, requireThat as ok } from './http.mjs'
+import { enabled, listViews } from './views.mjs'
+const users = ['Ada', 'Sam', 'Jo']
+const text = (v, n = 150) => {
+  ok(typeof v === 'string' && v.trim() && v.length <= n, 422, 'INVALID_TEXT')
+  return v.trim()
+}
+const valid = (v, choices) => {
+  ok(choices.includes(v), 422, 'INVALID_OPTION')
+  return v
+}
+export function tracker(path) {
+  const db = new DatabaseSync(path)
+  db.exec(`PRAGMA foreign_keys=ON;PRAGMA busy_timeout=3000;
+CREATE TABLE IF NOT EXISTS members(name TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY,title TEXT,status TEXT,priority TEXT,assignee TEXT,label TEXT,version INTEGER);
+CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,issue INTEGER REFERENCES issues,actor TEXT,note TEXT,at INTEGER);
+CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT,PRIMARY KEY(owner,name));`)
+  if (!db.prepare('PRAGMA user_version').get().user_version) {
+    db.exec(
+      "BEGIN; INSERT INTO members VALUES ('Ada'),('Sam'),('Jo'); PRAGMA user_version=1; COMMIT",
+    )
+    for (const [title, status, priority, assignee, label] of [
+      ['Add a saved Needs review view', 'Open', 'High', 'Sam', 'Feature'],
+      ['Verify keyboard navigation', 'In review', 'Medium', 'Jo', 'Accessibility'],
+      ['Keep filters after refresh', 'In progress', 'High', 'Ada', 'Bug'],
+      ['Document the backup procedure', 'Done', 'Low', 'Sam', 'Docs'],
+    ])
+      db.prepare('INSERT INTO issues VALUES(NULL,?,?,?,?,?,1)').run(
+        title,
+        status,
+        priority,
+        assignee,
+        label,
+      )
+  }
+  const sessions = new Map()
+  const members = () =>
+    db
+      .prepare('SELECT name FROM members')
+      .all()
+      .map((m) => m.name)
+  const issue = (id) => db.prepare('SELECT * FROM issues WHERE id=?').get(id)
+  const note = (id, user, msg) =>
+    db.prepare('INSERT INTO history VALUES(NULL,?,?,?,?)').run(id, user, msg, Date.now())
+  const server = serve(
+    new URL('./public/', import.meta.url),
+    ({ p, method, body: b, headers, res, query }) => {
+      const sid = headers.cookie?.match(/(?:^|; )tracker=([\w-]+)/)?.[1]
+      if (p === '/api/session' && method === 'POST') {
+        const token = randomUUID()
+        sessions.delete(sid)
+        sessions.set(token, valid(b.name, members()))
+        res.setHeader('Set-Cookie', 'tracker=' + token + '; HttpOnly; SameSite=Strict; Path=/')
+        return { name: b.name }
+      }
+      if (p === '/api/session' && method === 'DELETE') {
+        sessions.delete(sid)
+        return {}
+      }
+      const user = sessions.get(sid)
+      ok(user && members().includes(user), 401, 'LOGIN_REQUIRED')
+      if (p === '/api/members' && method === 'POST') {
+        ok(user === 'Ada', 403, 'DENIED')
+        valid(b.name, users.slice(1))
+        if (b.add) db.prepare('INSERT OR IGNORE INTO members VALUES(?)').run(b.name)
+        else {
+          db.prepare('DELETE FROM members WHERE name=?').run(b.name)
+          for (const [key, name] of sessions) if (name === b.name) sessions.delete(key)
+        }
+        return members()
+      }
+      if (p === '/api/views' && enabled) {
+        if (method === 'GET') return listViews(db, user)
+        const name = text(b.name, 60)
+        if (method === 'POST') {
+          ok(
+            db
+              .prepare('INSERT OR IGNORE INTO views VALUES(?,?,?)')
+              .run(user, name, text(b.filter, 100)).changes,
+            409,
+            'DUPLICATE_NAME',
+          )
+          return { name }
+        }
+        if (method === 'DELETE') {
+          ok(
+            db.prepare('DELETE FROM views WHERE owner=? AND name=?').run(user, name).changes,
+            404,
+            'NOT_FOUND',
+          )
+          return {}
+        }
+      }
+      if (p === '/api/issues' && method === 'GET') {
+        const term = (query.get('q') || '').toLowerCase()
+        const rows = db
+          .prepare(
+            "SELECT * FROM issues WHERE instr(lower(title||' '||status||' '||label||' '||assignee||' '||priority),?)>0 ORDER BY id DESC LIMIT 100 OFFSET ?",
+          )
+          .all(term, Math.max(0, Number(query.get('offset')) || 0))
+        return { user, members: members(), rows, enabled }
+      }
+      const m = p.match(/^\/api\/issues\/(\d+)(\/comments)?$/)
+      if (m && issue(+m[1])) {
+        const row = issue(+m[1])
+        if (method === 'GET')
+          return {
+            ...row,
+            history: db.prepare('SELECT * FROM history WHERE issue=? ORDER BY id').all(row.id),
+          }
+        if (method === 'POST' && m[2]) {
+          note(row.id, user, text(b.note, 1000))
+          return {}
+        }
+        if (method === 'PATCH') {
+          ok(user === 'Ada' || user === row.assignee, 403, 'DENIED')
+          const status = valid(b.status ?? row.status, ['Open', 'In progress', 'In review', 'Done'])
+          const assignee = valid(b.assignee ?? row.assignee, members())
+          const label = text(b.label ?? row.label, 40)
+          const priority = valid(b.priority ?? row.priority, ['High', 'Medium', 'Low'])
+          ok(
+            db
+              .prepare(
+                'UPDATE issues SET status=?,assignee=?,label=?,priority=?,version=version+1 WHERE id=? AND version=?',
+              )
+              .run(status, assignee, label, priority, row.id, b.version).changes,
+            409,
+            'STALE_VERSION',
+          )
+          note(row.id, user, [status, assignee, label, priority].join(' · '))
+          return issue(row.id)
+        }
+      }
+      if (p === '/api/issues' && method === 'POST') {
+        const id = db
+          .prepare("INSERT INTO issues VALUES(NULL,?,'Open',?,?,?,1)")
+          .run(
+            text(b.title),
+            valid(b.priority, ['High', 'Medium', 'Low']),
+            valid(b.assignee, members()),
+            text(b.label, 40),
+          ).lastInsertRowid
+        note(id, user, 'Created issue')
+        res.statusCode = 201
+        return issue(id)
+      }
+      ok(false, 404, 'NOT_FOUND')
+    },
+  )
+  server.on('close', () => db.close())
+  return server
+}
+if (import.meta.main)
+  tracker(process.env.DB_PATH || 'tracker.sqlite').listen(
+    Number(process.env.PORT || 4311),
+    process.env.CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1',
+    () => console.log('Tracker ready'),
+  )
