@@ -33,6 +33,19 @@ before upgrading. No frontend framework migration is needed.
 
 ## Interaction
 
+Use [W3C HTML direction guidance](https://www.w3.org/International/questions/qa-html-dir),
+[inline bidi guidance](https://www.w3.org/International/articles/inline-bidi-markup/)
+and [Arabic and Persian layout requirements](https://www.w3.org/TR/alreq/).
+Use [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat)
+instead of adding date conversion dependencies for display. Node 26.14.0 returned
+۱ فروردین ۱۴۰۵ for 2026-03-20T21:00:00Z in Asia/Tehran with fa-IR-u-ca-persian-nu-arabext.
+Verify the same boundary in browsers. Prefer locally bundled [Vazirmatn](https://github.com/rastikerdar/vazirmatn)
+with its license and system fallbacks. Review the artifact and license before bundling.
+No external translation services, remote font calls or new hosting costs.
+The owner's [Python stack](https://github.com/erfuun/python-web-stack) provides
+a precedent for explicit language and timezone settings. Keep Django-specific
+wiring in Python projects. Mirror its behavior-first tests and changed-file gates.
+
 Use a system sans serif face with monospace commit IDs, 8 px spacing, charcoal
 text on white, blue selection and labeled status icons. On desktop show an issue
 list beside the selected change, its next permitted action and a chronological

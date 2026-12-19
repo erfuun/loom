@@ -10,12 +10,20 @@
 | D4 | Single approver or separate scope and merge gates. Recommend separate gates. | Approve scope before coding and require independent review before merge. | Scope is versioned. Changing the PR head invalidates review evidence. |
 | D5 | Local or staging rollback. Recommend local verified releases. | Local, preserve data and Git history, record operator and reason. | Require backward-compatible schema and an earlier healthy artifact. |
 | D6 | Immediate log disposal or 30 days. Recommend 30 days for diagnosis. | Redacted logs for 30 days, links, decisions and releases until project deletion. Leave GitHub history intact. | Purge local expired logs on startup and daily. Deletion never closes remote issues or PRs. |
+| D11 | English console, Persian sites or a bilingual product | Persian and English switcher across interfaces. | Both the console and tracker demonstrate the rules for generated sites. |
+| D12 | Fixed regional assumptions or project discovery | Decide dates, numbers and prices during discovery. For Loom and Thread use Persian first, Jalali dates and Persian digits in Persian, Gregorian dates and Latin digits in English, Tehran time in both. | Persist UTC instants. Neither demo needs currency fields. |
+| D13 | Layout-only or comprehensive Persian support | Require RTL, bidirectional text, ی/ک normalization, half-spaces, local fonts, Persian search, mobile accessibility, SEO and relevant Iranian phone, address and postal fields. | Test these as release criteria. Never add contact data collection just to demonstrate a rule. |
 
-## Recommendations submitted for review
+## Prior review and current recommendations
+
+D7–D10 were included in approved revision 4dcf832a36ee. The owner subsequently
+selected erfuun/loom for read-only access. Do not use it for live writes.
+Use isolated local tests until a separate private sandbox is authorized.
 
 | ID | Options | Recommendation and consequence | Status |
 | --- | --- | --- | --- |
-| D7 | Project tracker or another booking example | A separate project tracker with per-user saved filters exercises access, concurrency and migrations. | Proposed |
-| D8 | Shared hosted service or local operator console | Loopback console on a trusted workstation. Configure owner and operator GitHub IDs per repo. Reviewers act through GitHub. No shared server login. | Proposed |
-| D9 | Unrestricted shell automation or constrained local handoff | Allow local editor changes in isolated worktrees. Run reviewed checks inside disposable containers with no credentials. No automatic AI uploads. | Proposed |
-| D10 | One approval for all writes or specific confirmations | Preview and confirm each remote write and local deployment. No permission to spend, publish or modify a repository is included in design approval. | Proposed |
+| D7 | Project tracker or another booking example | A separate project tracker with per-user saved filters exercises access, concurrency and migrations. | Approved |
+| D8 | Shared hosted service or local operator console | Loopback console on a trusted workstation. Configure owner and operator GitHub IDs per repo. Reviewers act through GitHub. No shared server login. | Approved |
+| D9 | Unrestricted shell automation or constrained local handoff | Allow local editor changes in isolated worktrees. Run reviewed checks inside disposable containers with no credentials. No automatic AI uploads. | Approved |
+| D10 | One approval for all writes or specific confirmations | Preview and confirm each remote write and local deployment. No permission to spend, publish or modify a repository is included in design approval. | Approved |
+| D14 | Inline translations or shared locale catalogs | Versioned local catalogs, browser Intl, a locally licensed Persian font and automated key parity. Keep identifiers, code and original user text unchanged. | Proposed |

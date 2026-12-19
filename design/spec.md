@@ -78,6 +78,39 @@ deployment and irreversible schema changes.
 - Use If-Match on versioned writes and Idempotency-Key for commands. Return structured errors such as 409 `{"code":"STALE_HEAD","retryable":false}`. Distinguish 400 malformed, 401 login, 403 denied, 404 hidden or missing, 409 conflict, 422 invalid, 429 limited and 503 unavailable.
 - Tracker API uses POST and DELETE /api/session, GET and POST /api/issues, PATCH /api/issues/:id, POST /api/issues/:id/comments and GET, POST and DELETE for saved views under /api/views. Derive ownership from the session and enforce version checks on edits.
 
+## Persian and English interface contract
+
+Apply to the new Loom console, CLI prompts, Thread and newly generated websites.
+Keep Studio independent. Provide a visible فارسی / English selector on every screen,
+including sign-in, loading, errors and dialogs. Provide a CLI language flag and saved
+preference. Translate system copy, controls, field hints, status messages, examples,
+accessible names and validation. Keep commands, API field names, Git revisions,
+machine logs and user-authored content intact. Localize surrounding explanations.
+Use explicit lang and dir on the document, logical CSS, directional icon mirroring
+where meaningful and isolated LTR runs for technical values. Use auto direction
+for user content. Keep reading, tab and visual order aligned. Preserve current
+route, drafts, selected issue and filters while switching languages.
+
+Use Persian typography with local licensed assets and sufficient line height.
+Preserve original input, including U+200C half-spaces. Normalize Arabic kaf and
+yeh variants for search, including ك/ک and ي/ی, and support space and half-space
+search variants and equivalent Arabic, Persian and Latin digits. Never normalize
+passwords, hashes, opaque identifiers or source code. Validate on the server too.
+
+For generated projects ask separately about calendar, timezone, digit display,
+amount precision, display and storage currencies, conversion, rounding and labels
+as applicable. Record explicit choices or documented non-applicability. Never
+infer rial or toman from a locale. Ask whether Iranian contact data is needed.
+Where applicable, accept local and international telephone notation, preserve
+postal-code leading zeros, support Persian address text and validate agreed
+formats with synthetic fixtures. Keep sensitive fields out of logs.
+
+Public multilingual content needs discoverable locale URLs, localized metadata,
+canonical and alternate links and appropriate sitemap entries. Keep private
+workspaces and authenticated screens out of indexes. Verify the generated output
+and include failures in the existing repair cycle. No indexing or publishing
+private demo content.
+
 ## Acceptance scenarios
 
 - AC-1 Given an authorized repository, when the maintainer imports issues across pages, then exclude PRs, preserve labels and assignees and avoid duplicates on refresh.
@@ -99,3 +132,9 @@ deployment and irreversible schema changes.
 - AC-17 Given 1,000 synthetic issues, when filtering locally, then return the first page within 300 ms at p95 over 50 warm requests on the recorded test host. Show progress for long jobs and allow cancellation before publication.
 - AC-18 Given expired logs and retained decisions, when cleanup runs twice, then only expired logs disappear. Confirmed project deletion removes local records without changing GitHub history or user files.
 - AC-19 Given a different CLI account, disallowed repository, cross-origin request or untrusted check, when an action is attempted, then deny it without exposing code, secrets or a writable host mount.
+- AC-20 Given a first visit, when a user opens Loom or Thread, then show Persian RTL. Switching to English sets English LTR, retains state and persists across reload. Test all routes, dialogs, errors and CLI copy for missing translation keys.
+- AC-21 Given mixed text such as «رفع خطای API در PR #42», when viewed on mobile and desktop in either language, then identifiers remain readable and copyable. Test keyboard order, zoom, long labels, offline fonts and screen-reader announcements.
+- AC-22 Given 2026-03-20T21:00:00Z, when switching languages, then the same instant renders as ۱ فروردین ۱۴۰۵ or March 21, 2026 in Tehran. Test midnight, year boundaries, invalid dates, digit display and unchanged machine values.
+- AC-23 Given records containing «مي‌روم», «می‌روم», «كالا» and mixed digits, when users search equivalent spellings, then match normalized keys and display the original text. Preserve half-spaces when editing and copying.
+- AC-24 Given a new site brief, when locale or relevant pricing or contact decisions are missing, then ask during discovery before approving the scope. Test both applicable and absent contact fields, invalid formats, leading zeros and privacy.
+- AC-25 Given a generated site, when bilingual coverage, RTL, localized metadata, private indexing rules or accessibility fail, then block delivery with actionable findings. Verify both languages at 375 and 1440 pixels and retain separate evidence.

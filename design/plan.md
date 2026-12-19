@@ -15,6 +15,14 @@ actions opt-in. Link each test and recorded result to the following scenarios.
 | 6. Release, AC-10, AC-11 | Build merged source, record digest and schema compatibility, run local health probes and switch the active deployment. | Probe the actual feature before and after rollback and compare stored records. Fail a target health probe and recover the prior healthy service. Preserve incident history. |
 | 7. Acceptance, AC-15, AC-16 | Responsive screens throughout, keyboard and assistive testing, clean installation, CI, documentation and recovery runbook. | Capture both viewport sizes, axe output, manual keyboard results, backup restore and CLI transcripts. Keep the legacy entry point if any required check fails. |
 
+## Bilingual revision
+
+| Slice and coverage | Implementation and dependencies | Proof and recovery |
+| --- | --- | --- |
+| 8. Discovery and contracts, AC-24 | Update both discovery paths, worker schemas, generation rules and templates. Record project-specific display choices and conditional contact requirements. | Test incomplete and complete briefs, currency ambiguity, privacy and contact fixtures. Preserve older approvals as historical evidence only. |
+| 9. Interface and search, AC-20, AC-21, AC-22, AC-23 | Locale catalogs, selector, CLI language option, bundled font, logical CSS, Intl formatting and shared search keys. Preserve existing data and opaque values. | Test both languages, persistent preference, forms, keyboard, directionality, year boundaries and search variants. Rebuild derived indexes from original values if needed. |
+| 10. Delivery checks, AC-25 | Extend local and generated CI, browser and documentation gates. Apply changed-file tests and documentation requirements adapted from the owner's Python plugin. | Store bilingual screenshots and accessibility reports. Fail on missing keys, layout regressions and indexing errors. Roll back the candidate while keeping the gates active. |
+
 ## Operations and evidence
 
 Run formatting, lint, syntax, unit, API, Git, migration and browser tests on clean
@@ -22,6 +30,10 @@ installs. Validate templates and links. Use a secret-free CI job for pull reques
 Require explicit sandbox authorization for live writes and check billing before
 triggering workflows. Never count fixture results as live evidence. Record commands,
 durations, commit IDs, failures and skipped work in progress.md outside design/.
+
+Use configurable console, tracker and deployment ports. Verify that the console
+link follows the actual tracker URL. Windows reserved ports 4265–4364 during
+testing, so use 14310 and 14311 locally when the defaults are unavailable.
 
 Use additive versioned migrations with a preflight compatibility check, consistent
 SQLite backups and a restore drill. Monitor queue age, expired leases, failed checks,
