@@ -1,0 +1,29 @@
+{
+  "name": "loom-web-workshop",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node engine/start.mjs",
+    "review": "node scripts/loom.mjs review",
+    "approve": "node scripts/loom.mjs approve",
+    "gate": "node scripts/loom.mjs gate",
+    "test": "node --test tests/*.test.mjs",
+    "demo": "npm --prefix examples/studio start",
+    "format": "biome format --write engine scripts tests package.json biome.json",
+    "format:check": "biome format engine scripts tests package.json biome.json",
+    "lint": "biome lint --diagnostic-level=warn --error-on-warnings engine scripts tests package.json biome.json",
+    "quality": "npm run format:check && npm run lint",
+    "verify": "npm run quality && npm test && node scripts/loom.mjs verify",
+    "loom": "node engine/cli.mjs",
+    "showcase": "node engine/showcase.mjs",
+    "interview": "node scripts/loom.mjs interview"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.11",
+    "playwright": "1.66.1"
+  }
+}

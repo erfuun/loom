@@ -1,0 +1,10 @@
+{
+  "goal": "Rebuild Loom as a complete development workflow. Prove a feature request can move from a real GitHub issue through reviewed implementation, failed checks, repair, independent PR review, merge and verified local rollback.",
+  "audience": "Repository operators, scope owners, implementers and independent reviewers working on explicitly allowed private GitHub repositories. Include a substantial reference application.",
+  "journey": "Select an allowlisted repository through the operator's GitHub CLI login, review an issue, approve scope, implement and repair a change, publish a real PR with permission, merge after independent review, then restore a previous verified local release.",
+  "policy": "Approve scope before coding. Require independent review before merge. Permit emergency rollback with a reason and operator record while preserving Git history and data.",
+  "data": "Keep code local except authorized GitHub operations. Keep issue and PR links, decisions and release history locally until project deletion. Expire redacted logs after 30 days. Leave GitHub history intact.",
+  "constraints": "Use GitHub CLI and an explicit repository allowlist. Use a private sandbox for live tests. Propose local execution on existing hardware without paid services or a fixed deadline.",
+  "design": "Proposed responsive English workspace with a searchable queue, change detail, checks, PR evidence and deployment history. Target keyboard operation and WCAG 2.2 AA.",
+  "excluded": "Proposed exclusions are public repositories, unattended publication, production hosting, automatic provider access to private code and destructive database rollback."
+}

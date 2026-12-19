@@ -1,0 +1,99 @@
+# Loom · An agentic web development workshop
+
+Start with a product idea. A team of specialized workers proposes a scope, waits for the owner, builds a web application and reviews its own work. A local controller owns the project state and checks. You choose which AI tools supply the workers.
+
+## Quick start
+
+Use Linux, Node.js 24, npm, Docker with a running daemon, Git and a signed-in AI client. You can also complete jobs in an editor without an installed AI CLI. From the extracted folder run these commands.
+
+```sh
+npm ci
+npm ci --prefix examples/studio
+npx playwright install chromium
+npm run loom -- doctor
+npm start
+```
+
+On Linux with Chromium installed at /usr/bin/chromium the download is optional. Set CHROMIUM to override its executable. Use the same project ID to resume. Local files are stored in .loom/ID/. The interview and review screens run in the terminal. To work entirely in chat, give your assistant [the shared instructions](AGENTS.md) and [the orchestration skill](.agents/skills/orchestrate/SKILL.md).
+
+### Try the class demonstration first
+
+```sh
+npm test
+npm run showcase
+```
+
+The showcase uses scripted worker responses and an example owner. It intentionally omits a health endpoint. Watch the review fail, the repair add the route, and the checks run again. The package lookup, npm audit, Docker build, service probes, browser interactions and accessibility checks are real. Internet access is needed for registry queries and uncached downloads. No AI credits are used. For a quick interactive booking demo, run npm run demo and visit http://127.0.0.1:3000 in two tabs.
+
+## Code quality and contributions
+
+Run `npm run quality` to check formatting and lint the engine, scripts, tests and
+root configuration. Lint warnings block the check. Use `npm run format` to apply
+formatting locally. Run `npm run verify` before submitting a change. It includes
+quality checks, framework tests, Studio type checks and tests, and the optional app checks.
+
+Follow [the contribution guide](CONTRIBUTING.md) for documentation, issues and
+pull requests. GitHub templates are included here and in newly exported projects.
+
+## Choose any supported provider
+
+| Selection | Client | Interface |
+| --- | --- | --- |
+| codex | Codex | [Noninteractive execution](https://developers.openai.com/codex/noninteractive/) with output schema, JSON events, read-only sandbox and research search |
+| claude | Claude Code | [Print mode](https://code.claude.com/docs/en/cli-reference) with JSON schema and restricted tools |
+| antigravity | Antigravity CLI | [agy headless mode](https://antigravity.google/docs/cli/headless/) with sandbox and JSON schema file |
+| opencode | OpenCode | [run command](https://opencode.ai/docs/cli/commands/) with task attachment and locally validated JSON |
+| handoff | Any editor or assistant | Read task.md and save answer.json next to it. Rerun to validate and advance. |
+
+The CLI adapters use installed client authentication and default models. No fixed model generation is required. Run doctor to check installed binaries. It does not check login, credits, tool permissions or model access. The adapters have contract tests with sample responses. Live account behavior depends on each client's current version and settings.
+
+For a mixed team set environment variables **before** starting. Each override sends the relevant project context to that provider. Use only providers approved to receive it. The example uses all four.
+
+```sh
+export LOOM_PROVIDER_RESEARCH=antigravity
+export LOOM_PROVIDER_WEB=claude
+export LOOM_PROVIDER_AUDIT=opencode
+npm run loom -- new campus codex "Build a free studio reservation tool for students"
+npm run loom -- run campus
+```
+
+Use LOOM_MODEL or LOOM_MODEL_WEB and equivalent role suffixes to select models available to your account. Prefer role-specific names when using different providers. Each worker gets a fresh task. Provider capabilities differ. Editors can always use the file handoff. See [the workflow guide](docs/workflow.md) for every role and limit.
+
+## What happens after you start
+
+```mermaid
+flowchart TD
+  A[Owner brief] --> B[Product + experience + research]
+  B --> C{Open decisions?}
+  C -->|Yes| D[Owner answers]
+  D --> B
+  C -->|No| E[Registry checks and shared contract]
+  E --> F{Owner approves review ID?}
+  F -->|Revise| D
+  F -->|Approve| G[Web + server + tests + operations]
+  G --> H[Integration]
+  H --> I[Quality and safety review]
+  I --> J[Container and browser checks]
+  I -->|Issues| K[Repair up to twice]
+  J -->|Failure| K
+  K --> I
+  J -->|Pass| L[Evidence and source export]
+  L --> M[Optional local deployment and rollback]
+```
+
+The controller validates outputs, limits file ownership, saves completed jobs, rechecks dependencies, and invalidates approval after revisions. Independent worker calls can run concurrently. One assistant can also perform the jobs in sequence through handoff. The worker roles live in engine/protocol.mjs. The shared engine is independent of optional editor-specific profiles.
+
+## Delivery boundaries
+
+The automatic target is one Linux Node 24 service with an npm lockfile, isolated local persistence, port 3000 and a browser client. Current compatible packages and UI frameworks are researched per project. The delivery template uses Alpine Linux, disabled install scripts, an offline Docker build after dependency installation and one generated GitHub Actions workflow. Packages that require native install scripts, multi-service deployments and managed databases need a different delivery template. Unsupported requirements should be surfaced during scope review.
+
+Generated code is untrusted. Use a disposable development environment with no production credentials. The controller uses temporary provider working directories, validates returned paths and runs application checks in a container. Provider plugins, local CLI settings and the Docker host remain trust boundaries. Browser verification starts a temporary loopback service. The runtime container can make outbound requests. Do not put sensitive data in the brief.
+
+The independent review and automated tests cannot guarantee production readiness. Review the exported source, workflow, browser screenshots and deployment assumptions. Nothing is published by default.
+
+## Further reading
+
+- [Commands, handoffs, recovery and release gates](docs/workflow.md)
+- [Class demonstration and evaluation](docs/class.md)
+- [Shared agent instructions](AGENTS.md)
+- [Current stack research](.agents/skills/stack-research/SKILL.md)

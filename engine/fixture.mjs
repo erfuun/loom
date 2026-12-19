@@ -1,0 +1,98 @@
+import { read, lanes } from './protocol.mjs'
+const sample = (file) => read('../examples/studio/' + file)
+export const idea = 'A campus radio booth booking service for tomorrow. Local classroom demo only.'
+export const fixture = async (role, input) => {
+  const report = { report: sample('design/decisions.md'), questions: [] }
+  const pkg = JSON.parse(sample('package.json'))
+  if (role === 'product')
+    return input.answers.length
+      ? report
+      : {
+          ...report,
+          questions: [
+            {
+              question: 'Two students request the same hour. What should the second see?',
+              options: ['Decline the duplicate', 'Offer a waitlist'],
+              recommendation: 'Decline the duplicate',
+              impact: 'A waitlist adds data retention decisions.',
+            },
+          ],
+        }
+  if (role === 'experience')
+    return { ...report, report: 'Radio poster, compact time grid, live region for conflicts.' }
+  if (role === 'research')
+    return {
+      ...report,
+      report: sample('design/stack.md'),
+      sources: ['https://hono.dev/docs/getting-started/nodejs'],
+      packages: Object.entries(pkg.dependencies).map(([name, version]) => ({ name, version })),
+    }
+  if (role === 'lead')
+    return {
+      spec: sample('design/spec.md'),
+      plan: sample('design/plan.md'),
+      contract: 'GET /api/slots, POST /api/bookings, GET /health, web/index.html',
+      risks: 'Anonymous reservations for demonstration only.',
+      questions: [],
+      criteria: ['Unique time', 'Reject invalid input', 'UTC rollover'].map((scenario, i) => ({
+        id: 'AC-' + (i + 1),
+        scenario,
+        proof: 'tests/test.ts',
+      })),
+    }
+  const files = {
+    web: { 'web/index.html': sample('public/index.html') },
+    server: {
+      'server/api.ts': sample('api.ts'),
+      'server/server.ts': sample('server.ts').replace('./public/', '../web/'),
+    },
+    tests: {
+      'tests/journey.json': JSON.stringify([
+        { action: 'click', selector: '#slots button:first-child' },
+        { action: 'click', selector: '#confirm' },
+        { action: 'text', selector: '#status', value: 'Reserved for' },
+      ]),
+      'tests/test.ts': sample('test.ts').replace('./api.ts', '../server/api.ts'),
+    },
+    ops: { 'ops/RUNBOOK.md': sample('design/plan.md') },
+    integrate: {
+      'package.json': JSON.stringify(
+        {
+          name: 'studio',
+          private: true,
+          type: 'module',
+          dependencies: pkg.dependencies,
+          scripts: {
+            check: 'node --check server/server.ts && node --check server/api.ts',
+            test: 'node --test tests/test.ts',
+            build: 'node build.mjs',
+            start: 'node server/server.ts',
+          },
+        },
+        null,
+        2,
+      ),
+      'build.mjs':
+        "import {readFileSync,writeFileSync} from 'node:fs';writeFileSync('web/index.html',readFileSync('web/index.html','utf8').trim())",
+      'README.md': 'Run npm ci and npm start with Node 24. Use DB_PATH for persistent storage.',
+    },
+  }
+  if (role === 'repair')
+    files.repair = {
+      'server/server.ts': files.server['server/server.ts'].replace(
+        "app.get('/',",
+        "app.get('/health',c=>c.json({ok:true}))\napp.get('/',",
+      ),
+    }
+  if (lanes.includes(role) || ['integrate', 'repair'].includes(role))
+    return {
+      summary: role,
+      files: Object.entries(files[role]).map(([path, content]) => ({ path, content })),
+    }
+  const fail = role === 'quality' && !input.files['server/server.ts'].includes("'/health'")
+  return {
+    verdict: fail ? 'repair' : 'pass',
+    evidence: 'Scripted fixture looking for the health route.',
+    issues: fail ? ['server/server.ts missing GET /health'] : [],
+  }
+}

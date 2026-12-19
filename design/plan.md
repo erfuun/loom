@@ -1,0 +1,30 @@
+# Delivery plan
+
+Run the scope gate before product work. Keep the existing engine available until
+the replacement passes its checks. Use app/ for the new console, shared workflow
+library, CLI and tests, and app/reference/ for the standalone tracker. Keep external
+actions opt-in. Link each test and recorded result to the following scenarios.
+
+| Slice and coverage | Implementation and dependencies | Proof and recovery |
+| --- | --- | --- |
+| 1. Workspace, AC-1, AC-12, AC-13, AC-18, AC-19 | SQLite migrations, local server, CLI, allowlist, GitHub adapter, operations journal and retention task. Requires Git, gh and Node. | Contract tests cover pagination, races, crash injection, account changes, retry limits, redaction and deletion. Restore a pre-migration backup in isolation. |
+| 2. Intake and coding, AC-2, AC-3, AC-4 | Queue, scope diff, approvals and isolated worktrees on slice 1. | API and Git integration tests prove stale approvals and branch collisions fail. Compare original working tree before and after. Keep interrupted work recoverable. |
+| 3. Tracker baseline and feature, AC-14, AC-17 | Separate tracker server, migrations, UI, synthetic sessions and seeded dataset. Keep baseline and saved-view feature as distinct reproducible revisions. | Test role matrix, stale updates, filtering, user isolation and latency. Reopen the baseline against upgraded data. |
+| 4. Checks and repairs, AC-5, AC-6 | Container runner, individual evidence, policy checks for docs, issue and PR content, failure timeline and bounded repair loop. Depends on slices 2 and 3 and a working daemon. | Run a failing isolation test and a corrected revision. Record exit codes, timeouts and unchanged test assertions. Quarantine failed artifacts. |
+| 5. GitHub delivery, AC-7, AC-8, AC-9 | Branch publication, linked PR, review threads, check synchronization and expected-head merge on slice 4. | Exercise deterministic API fixtures first. With specific authorization, repeat in a private sandbox and record URLs, reviewed SHAs, rejection and approval. On conflict stop and resync. Never force-push. |
+| 6. Release, AC-10, AC-11 | Build merged source, record digest and schema compatibility, run local health probes and switch the active deployment. | Probe the actual feature before and after rollback and compare stored records. Fail a target health probe and recover the prior healthy service. Preserve incident history. |
+| 7. Acceptance, AC-15, AC-16 | Responsive screens throughout, keyboard and assistive testing, clean installation, CI, documentation and recovery runbook. | Capture both viewport sizes, axe output, manual keyboard results, backup restore and CLI transcripts. Keep the legacy entry point if any required check fails. |
+
+## Operations and evidence
+
+Run formatting, lint, syntax, unit, API, Git, migration and browser tests on clean
+installs. Validate templates and links. Use a secret-free CI job for pull requests.
+Require explicit sandbox authorization for live writes and check billing before
+triggering workflows. Never count fixture results as live evidence. Record commands,
+durations, commit IDs, failures and skipped work in progress.md outside design/.
+
+Use additive versioned migrations with a preflight compatibility check, consistent
+SQLite backups and a restore drill. Monitor queue age, expired leases, failed checks,
+GitHub throttling, health and free disk. Surface issues locally to the operator.
+On incident freeze promotion, reconcile in-flight work, verify the previous image,
+restore service, check data and log the outcome. No remote rollout in this scope.

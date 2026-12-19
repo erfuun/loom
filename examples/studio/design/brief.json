@@ -1,0 +1,10 @@
+{
+  "goal": "Let a student reserve a booth without duplicate bookings.",
+  "audience": "Classroom visitors can view and reserve anonymously.",
+  "journey": "Choose an available hour for tomorrow, confirm and see the result.",
+  "policy": "The first successful write wins. No fees or waiting list.",
+  "data": "Store only the slot. Remove expired dates on the next schedule request.",
+  "constraints": "One local process and no external services.",
+  "design": "Campus radio poster, keyboard-friendly buttons, mobile layout.",
+  "excluded": "Real bookings, identity, payments, cancellation and reminders."
+}

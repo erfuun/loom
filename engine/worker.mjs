@@ -1,0 +1,160 @@
+import { spawn } from 'node:child_process'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { prompt, schemas } from './protocol.mjs'
+
+export function command(
+  bin,
+  args,
+  { cwd, input = '', timeout = 180000, captureErrors = false, onLine = () => {} } = {},
+) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(bin, args, { cwd, timeout, killSignal: 'SIGKILL', stdio: 'pipe' })
+    let out = '',
+      err = '',
+      buffer = ''
+    proc.stdout.setEncoding('utf8').on('data', (data) => {
+      out = (out + data).slice(-4000000)
+      const lines = (buffer + data).split('\n')
+      buffer = lines.pop()
+      for (const line of lines) onLine(line)
+    })
+    proc.stderr.setEncoding('utf8').on('data', (data) => {
+      err = (err + data).slice(-12000)
+    })
+    proc.on('error', reject)
+    proc.on('close', (code, signal) =>
+      code === 0
+        ? resolve((out + (captureErrors ? err : '')).trim())
+        : reject(Error(bin + ' ' + (signal || code) + ' ' + (out + ' ' + err).slice(-2400))),
+    )
+    proc.stdin.on('error', () => {})
+    proc.stdin.end(input)
+  })
+}
+
+export async function registry(packages) {
+  const evidence = []
+  if (packages.length > 35) throw Error('Scope this release to at most 35 direct dependencies')
+  for (const { name, version } of packages) {
+    const info = JSON.parse(
+      await command('npm', [
+        'view',
+        name + '@' + version,
+        'version',
+        'engines',
+        'peerDependencies',
+        'deprecated',
+        'dist-tags.latest',
+        '--json',
+        '--registry=https://registry.npmjs.org/',
+      ]),
+    )
+    if (info.version !== version || info.deprecated)
+      throw Error('Unavailable or deprecated ' + name + '@' + version)
+    evidence.push({ name, ...info })
+  }
+  return evidence
+}
+export const clients = {
+  codex: 'codex',
+  claude: 'claude',
+  antigravity: 'agy',
+  opencode: 'opencode',
+}
+export function adapter(provider, role, model) {
+  if (!Object.hasOwn(clients, provider)) throw Error('Unknown provider ' + provider)
+  const schema = JSON.stringify(schemas[role])
+  const selection = model ? ['--model', model] : []
+  const query = 'Complete the task in task.txt. Respond only with the requested JSON object.'
+  const choices = {
+    codex: [
+      ...(role === 'research' ? ['--search'] : []),
+      'exec',
+      '--ephemeral',
+      '--skip-git-repo-check',
+      '--sandbox',
+      'read-only',
+      '--json',
+      '--output-schema',
+      'schema.json',
+      '-o',
+      'answer.json',
+      ...selection,
+      '-',
+    ],
+    claude: [
+      '-p',
+      '--no-session-persistence',
+      '--output-format',
+      'json',
+      '--json-schema',
+      schema,
+      '--tools',
+      role === 'research' ? 'WebSearch,WebFetch' : '',
+      ...selection,
+    ],
+    antigravity: [
+      '-p',
+      query,
+      '--sandbox',
+      '--output-format',
+      'json',
+      '--json-schema',
+      'schema.json',
+      '--print-timeout',
+      '14m',
+      ...selection,
+    ],
+    opencode: ['run', ...selection, query, '--file', 'task.txt'],
+  }
+  return [clients[provider], choices[provider]]
+}
+export function decode(provider, raw, event = () => {}) {
+  if (provider === 'opencode')
+    return JSON.parse(
+      raw
+        .trim()
+        .replace(/^\x60{3}(?:json)?\s*/i, '')
+        .replace(/\x60{3}$/, ''),
+    )
+  const data = JSON.parse(raw)
+  if (provider === 'codex') return data
+  if (data.is_error || (provider === 'antigravity' && data.status !== 'SUCCESS'))
+    throw Error(data.error || data.result || 'Provider failed')
+  if (data.usage) event('usage', { usage: data.usage })
+  return data.structured_output ?? JSON.parse(data.response ?? data.result)
+}
+export async function worker(role, input, event, { provider, model }) {
+  const dir = mkdtempSync(join(tmpdir(), 'loom-'))
+  try {
+    const [bin, args] = adapter(provider, role, model)
+    const task = prompt(role, input) + '\nRequired JSON schema: ' + JSON.stringify(schemas[role])
+    writeFileSync(join(dir, 'schema.json'), JSON.stringify(schemas[role]))
+    writeFileSync(join(dir, 'task.txt'), task)
+    const output = await command(bin, args, {
+      cwd: dir,
+      input: ['codex', 'claude'].includes(provider) ? task : '',
+      timeout: 900000,
+      onLine: (line) => {
+        if (provider !== 'codex') return
+        let e
+        try {
+          e = JSON.parse(line)
+        } catch {
+          return
+        }
+        if (e.type === 'turn.completed') event('usage', { usage: e.usage })
+        if (e.type === 'item.completed') event('activity', { kind: e.item?.type })
+      },
+    })
+    return decode(
+      provider,
+      provider === 'codex' ? readFileSync(join(dir, 'answer.json'), 'utf8') : output,
+      event,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}

@@ -1,0 +1,214 @@
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  appendFileSync,
+} from 'node:fs'
+import { join } from 'node:path'
+import { check, digest, lanes, prompt, schemas } from './protocol.mjs'
+import { worker, registry, clients } from './worker.mjs'
+import { formatSources, verify } from './delivery.mjs'
+const parse = (path) => JSON.parse(readFileSync(path, 'utf8'))
+function write(path, data) {
+  writeFileSync(path + '.tmp', JSON.stringify(data, null, 2) + '\n')
+  renameSync(path + '.tmp', path)
+}
+export function project(
+  root,
+  { execute = worker, inspect = registry, build = verify, report = () => {} } = {},
+) {
+  mkdirSync(root, { recursive: true })
+  const path = join(root, 'state.json')
+  const state = existsSync(path)
+    ? parse(path)
+    : { stage: 'empty', answers: [], calls: 0, releases: [] }
+  const save = () => write(path, state)
+  function event(type, details = {}) {
+    const e = { at: new Date().toISOString(), type, ...details }
+    appendFileSync(join(root, 'events.jsonl'), JSON.stringify(e) + '\n')
+    report(e)
+  }
+  function transition(stage, details = {}) {
+    Object.assign(state, details, { stage })
+    save()
+    event('stage', { stage })
+  }
+  function expect(...stages) {
+    if (!stages.includes(state.stage))
+      throw Error('Current stage is ' + state.stage + '. Expected ' + stages.join(' or '))
+  }
+  function start(idea, provider) {
+    expect('empty')
+    if (
+      !idea?.trim() ||
+      (!Object.hasOwn(clients, provider) && !['handoff', 'fixture'].includes(provider))
+    )
+      throw Error('Specify a provider and a project idea.')
+    transition('discovery', { idea, provider, round: 1 })
+  }
+  function answer(text) {
+    expect('discovery', 'questions', 'review', 'approved', 'building', 'ready', 'blocked')
+    if (!text?.trim()) throw Error('Provide a decision or revision')
+    state.answers.push({
+      questions: state.pending || [],
+      answer: text,
+      at: new Date().toISOString(),
+    })
+    transition('discovery', {
+      round: state.round + 1,
+      approval: null,
+      release: null,
+      scope: null,
+      pending: [],
+      attempt: 0,
+      files: null,
+      failure: null,
+    })
+  }
+  function approve(code, owner) {
+    expect('review')
+    if (!owner?.trim() || digest(state.scope).slice(0, 12) !== code)
+      throw Error('Review ID or owner missing or stale')
+    transition('approved', {
+      approval: { owner, at: new Date().toISOString(), digest: digest(state.scope) },
+      attempt: 0,
+    })
+  }
+  async function job(role, input) {
+    const route =
+      state.provider === 'fixture'
+        ? { provider: 'fixture' }
+        : {
+            provider: process.env['LOOM_PROVIDER_' + role.toUpperCase()] || state.provider,
+            model: process.env['LOOM_MODEL_' + role.toUpperCase()] || process.env.LOOM_MODEL || '',
+          }
+    const key =
+      role +
+      '-' +
+      digest([
+        role === 'research' ? new Date().toISOString().slice(0, 10) : '',
+        route,
+        input,
+        schemas[role],
+        prompt(role, {}).replace(/\d{4}-\d\d-\d\d/, 'DATE'),
+      ]).slice(0, 16)
+    const dir = join(root, 'jobs', key)
+    mkdirSync(dir, { recursive: true })
+    const out = join(dir, 'result.json')
+    if (existsSync(out)) {
+      const cached = parse(out)
+      if (cached.hash !== digest(cached.value)) throw Error('Modified job result ' + key)
+      return check(role, cached.value)
+    }
+    writeFileSync(
+      join(dir, 'task.md'),
+      prompt(role, input) +
+        '\n\nReturn only JSON matching this schema.\n' +
+        JSON.stringify(schemas[role], null, 2),
+    )
+    const inbox = join(dir, 'answer.json')
+    if (route.provider === 'handoff' && !existsSync(inbox))
+      throw Error('Complete ' + dir + '/task.md and save answer.json beside it.')
+    const limit = Number(process.env.LOOM_MAX_CALLS || 30)
+    if (!Number.isSafeInteger(limit) || state.calls >= limit)
+      throw Error('Model call budget reached. Inspect usage before raising LOOM_MAX_CALLS.')
+    state.calls++
+    save()
+    event('start', { role, key, ...route })
+    try {
+      const value = check(
+        role,
+        route.provider === 'handoff'
+          ? parse(inbox)
+          : await execute(role, input, (type, d) => event(type, { role, ...d }), route),
+      )
+      write(out, { hash: digest(value), value })
+      event('finish', { role, key })
+      return value
+    } catch (e) {
+      event('failed', { role, key })
+      throw e
+    }
+  }
+  async function group(roles, input) {
+    const results = await Promise.allSettled(roles.map((role) => job(role, input)))
+    const errors = results.filter((r) => r.status === 'rejected')
+    if (errors.length) throw Error(errors.map((r) => r.reason.message).join('\n'))
+    return Object.fromEntries(roles.map((r, i) => [r, results[i].value]))
+  }
+  async function run() {
+    if (state.stage === 'discovery') {
+      const brief = { idea: state.idea, answers: state.answers, round: state.round }
+      const reports = await group(['product', 'experience', 'research'], brief)
+      const pending = Object.values(reports).flatMap((r) => r.questions)
+      if (pending.length) return transition('questions', { pending })
+      const packages = await inspect(reports.research.packages)
+      const lead = await job('lead', { brief, ...reports, packages })
+      if (lead.questions.length) return transition('questions', { pending: lead.questions })
+      const scope = { brief, ...reports, packages, lead, checkedAt: new Date().toISOString() }
+      write(join(root, 'scope.json'), scope)
+      return transition('review', { scope })
+    }
+    expect('approved', 'building')
+    if (
+      digest(state.scope) !== state.approval.digest ||
+      digest(parse(join(root, 'scope.json'))) !== state.approval.digest
+    )
+      throw Error('Scope changed. Revise and review before building.')
+    const scope = state.scope
+    transition('building')
+    if (!state.files) {
+      const parts = await group(lanes, scope)
+      const integration = await job('integrate', { scope, parts })
+      state.files = Object.fromEntries(
+        [...Object.values(parts), integration].flatMap((p) =>
+          p.files.map((f) => [f.path, f.content]),
+        ),
+      )
+      save()
+    }
+    while (true) {
+      if (state.failure) {
+        if (state.attempt >= 2) return transition('blocked')
+        const patch = await job('repair', {
+          scope,
+          files: state.files,
+          failure: state.failure,
+          attempt: state.attempt + 1,
+        })
+        for (const f of patch.files) state.files[f.path] = f.content
+        state.failure = null
+        state.attempt++
+        save()
+      }
+      await formatSources(state.files)
+      save()
+      const reviews = await group(['quality', 'audit'], { scope, files: state.files })
+      state.reviews = reviews
+      const issues = Object.values(reviews).flatMap((r) => r.issues)
+      if (issues.length) state.failure = issues
+      else {
+        event('verification', { attempt: state.attempt })
+        try {
+          const proof = await build(root, state.files, scope)
+          const release = { ...proof, scope: state.approval.digest, source: digest(state.files) }
+          write(join(root, 'evidence.json'), { release, reviews, approval: state.approval })
+          return transition('ready', { release })
+        } catch (e) {
+          if (
+            /ENOENT|Cannot connect to the Docker|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/.test(
+              e.message,
+            )
+          )
+            throw e
+          state.failure = [e.message]
+        }
+      }
+      save()
+      event('repair-needed', { attempt: state.attempt, reason: state.failure })
+    }
+  }
+  return { state, start, approve, answer, run, save, event, transition }
+}

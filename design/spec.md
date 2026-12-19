@@ -1,0 +1,101 @@
+# Loom · Issue to release
+
+## Reference journey
+
+A maintainer connects a private GitHub repository containing the reference project
+tracker. A real feature issue asks for a saved “Needs review” view. The tracker
+already supports issue search, assignees, priority, labels, comments and activity.
+The view must survive restart, remain private to its owner, and handle removed
+labels and empty results. Ship the change through Loom, deliberately omit the
+owner filter in a sandbox change, observe the isolation test fail, repair it,
+open a real PR, request changes, recheck, obtain independent approval, merge,
+verify the result and roll back. Prove the old UI returns and records survive.
+
+## Workspaces
+
+Rebuild the main Loom workflow with one shared state machine for CLI and web.
+Keep the legacy workshop and Studio example independent. Preserve existing
+project data and commands. Do not silently move old approvals to the new flow.
+Build the tracker as a separate runnable reference project with its own tests,
+fixtures, migrations, lockfile and release history. Use synthetic records.
+
+Loom shows a repository switcher, searchable issue queue with filters, issue detail,
+scope revisions, implementation diff, check attempts and logs, PR discussion and
+review status, deployment history and incident log. Each view links to the relevant
+GitHub object. Show empty, loading, stale, denied, offline, rate-limited, failed and
+success states. Preserve draft edits on recoverable errors. Explain blocked actions.
+
+## State and invariants
+
+Intake → scoped → approved → implementing → checking → PR open → approved for merge
+→ merged → verified release → active. Checks can fail into repair or blocked.
+Permit two repair attempts before explicit intervention. Changes requested reopen
+implementation. Cancel before merge without deleting remote work. Reopen with a new
+revision. A rollback adds an incident and a new deployment event.
+
+Store repositories by GitHub numeric ID, issues by repository and number, scope
+revisions by digest, approvals by revision and actor, branches by base and head,
+check runs by commit and attempt, PRs by repository and number, reviews by reviewer
+and commit, releases by immutable artifact ID and source SHA, and deployments by
+environment and sequence. Store operation keys, payload digests, leases and an
+append-only event stream. Enforce foreign keys and versioned writes. Reconcile
+interrupted remote writes against GitHub before resuming. Never blindly repeat a POST.
+
+## Trust and data boundaries
+
+Bind to loopback on a separate port from Studio. Validate Host, Origin, session and
+CSRF token on mutations. No cross-origin access. Configure the allowed private repo
+IDs, exact names, GitHub host, owner IDs and operator IDs outside the browser.
+Verify the active CLI account and repository permissions before each action. Block
+account changes, public repos, wrong remotes, forks and unknown access. Only the
+configured owner approves scope. Authorized developers implement and propose PRs.
+Require at least one current approving human with write access who is independent
+of the PR author and implementers. Respect stricter GitHub branch rules. Operators
+confirm merge, local activation and emergency rollback. Confirm each GitHub write
+against its exact target and payload. No direct default-branch push or admin bypass.
+
+Run only reviewed check definitions in isolated disposable containers. No host
+socket, credentials or network during code execution. Prepare locked dependencies
+separately without install scripts. Keep repository code on the workstation except
+explicitly approved GitHub writes. No provider uploads. Store issue and PR references,
+decisions, evidence summaries and release history until confirmed project deletion.
+Do not persist raw remote bodies or credentials. Redact logs before storage and
+remove after 30 days, including rotated copies. Show deletion impact, preserve
+user worktrees and remote history and refuse deletion during active work.
+
+The tracker uses local synthetic accounts with separate sessions and project
+membership. Members can read team issues and add comments, assignees and maintainers
+can change status, and only maintainers manage membership. Saved views are private.
+Exclude public hosting, live customer records, automatic spending, production
+deployment and irreversible schema changes.
+
+## API contract
+
+- GET /api/repos and GET /api/repos/:id/issues?cursor=… return authorized pages. POST /api/repos/:id/import with `{"number":42}` returns 201 and `{"change":"c42","version":1,"state":"intake"}`.
+- GET /api/changes/:id returns scope, head, next actions and version. PUT /api/changes/:id/scope accepts outcome, exclusions, criteria, docs and rollback. POST /api/changes/:id/approve accepts `{"digest":"<reviewed digest>"}`.
+- POST /api/changes/:id/{start,check,repair,cancel,sync,publish,merge,deploy} starts a named action. Remote mutations need a one-use confirmation tied to the preview and SHA. Return 202 with a job ID. GET /api/jobs/:id and GET /api/changes/:id/events expose progress and redacted evidence.
+- GET /api/releases lists verified candidates. POST /api/releases/:id/rollback requires a reason and confirmation. DELETE /api/projects/:id requires an explicit deletion preview and confirmation.
+- Use If-Match on versioned writes and Idempotency-Key for commands. Return structured errors such as 409 `{"code":"STALE_HEAD","retryable":false}`. Distinguish 400 malformed, 401 login, 403 denied, 404 hidden or missing, 409 conflict, 422 invalid, 429 limited and 503 unavailable.
+- Tracker API uses POST and DELETE /api/session, GET and POST /api/issues, PATCH /api/issues/:id, POST /api/issues/:id/comments and GET, POST and DELETE for saved views under /api/views. Derive ownership from the session and enforce version checks on edits.
+
+## Acceptance scenarios
+
+- AC-1 Given an authorized repository, when the maintainer imports issues across pages, then exclude PRs, preserve labels and assignees and avoid duplicates on refresh.
+- AC-2 Given a feature request, when required outcome, exclusions, acceptance tests, documentation impact or rollback plan are missing, then block scope submission and identify each gap.
+- AC-3 Given a reviewed scope, when the owner approves its exact digest, then allow work. A stale digest, changed requirements or revoked approval blocks new changes and invalidates downstream signoff.
+- AC-4 Given approved work, when a developer starts it, then create an isolated Git branch from the recorded base, show the diff and preserve unrelated local edits. Reject missing bases, unsafe paths and branch collisions.
+- AC-5 Given a candidate commit, when checks run, then capture formatting, lint, type or syntax checks, tests, build, dependency audit, documentation, browser and accessibility results individually. A missing, skipped, timed-out or failed required check blocks promotion.
+- AC-6 Given a failing owner-isolation test, when the developer repairs the query, then retain failure evidence, rerun all gates on the new commit and block repeated failures after the repair limit. Never weaken the assertion.
+- AC-7 Given a passing commit, when publication is confirmed, then push only its branch and open one real linked PR with summary, acceptance evidence, documentation impact, risk and rollback. Reconcile a lost response without duplication.
+- AC-8 Given an open PR, when review is missing, self-authored, dismissed, superseded, from a bot or against an old head, then block merge. Surface change requests, open review threads, conflicts and missing required checks.
+- AC-9 Given independent approval and green checks, when merge is confirmed, then recheck permissions, base and head, enforce repository rules and merge only the expected SHA. A racing push fails closed.
+- AC-10 Given the merged revision, when packaging succeeds, then test that exact artifact and record its digest, health results and compatible schema versions. Failed health leaves the last healthy version available.
+- AC-11 Given two verified releases, when an authorized operator rolls back with a reason, then restore the prior compatible artifact, probe health and record the incident. Reject missing, tampered or incompatible targets. Recover the active version on failed rollback.
+- AC-12 Given two tabs or a restart during a write, when the same action is retried, then produce one effect. Reject divergent reuse and stale versions. Reconcile interrupted Git and GitHub operations before continuing.
+- AC-13 Given revoked permissions, private repository removal, expired credentials, secondary limits or outages, when syncing, then show a safe recovery path and prevent unauthorized work. Respect retry headers and never leak credentials.
+- AC-14 Given two tracker users, when they create, assign, label, discuss, filter and reopen issues, then preserve activity across restart. Enforce saved-view isolation, validation, duplicate-name handling and empty results on the feature release.
+- AC-15 Given keyboard and mobile users, when they navigate the journey, then retain visible focus, announce results, restore focus after dialogs and avoid horizontal page overflow at 375 and 1440 px. Target WCAG 2.2 AA with zero serious or critical axe findings.
+- AC-16 Given a clean checkout and a backup, when a maintainer follows the docs, then reproduce setup, migrations, checks, restore and rollback. Verify links, issue and PR templates and document every skipped external test.
+- AC-17 Given 1,000 synthetic issues, when filtering locally, then return the first page within 300 ms at p95 over 50 warm requests on the recorded test host. Show progress for long jobs and allow cancellation before publication.
+- AC-18 Given expired logs and retained decisions, when cleanup runs twice, then only expired logs disappear. Confirmed project deletion removes local records without changing GitHub history or user files.
+- AC-19 Given a different CLI account, disallowed repository, cross-origin request or untrusted check, when an action is attempted, then deny it without exposing code, secrets or a writable host mount.

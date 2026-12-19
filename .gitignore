@@ -1,0 +1,9 @@
+node_modules/
+*.sqlite*
+.env*
+!.env.example
+dist/
+coverage/
+.playwright/
+test-results/
+.loom/

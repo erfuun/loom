@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio 04 · Campus Radio</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f3eb;color:#20241f;font:16px system-ui;margin:0 auto;width:min(94%,940px);padding:26px 12px}
+header,footer,.line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,small{font:bold 13px monospace;letter-spacing:1px;text-transform:uppercase}
+header{border-bottom:2px solid;padding-bottom:20px}b{background:#ff5935;padding:5px 9px}
+main{margin:6vh auto}h1{font:bold clamp(58px,12vw,128px)/1 Arial,sans-serif;letter-spacing:-.075em;margin:0}
+#wave{display:flex;align-items:center;gap:3px;height:110px;flex:1;min-width:150px;overflow:hidden}
+i{background:#ec4826;flex:1}p{line-height:1.6}section{background:white;border:1px solid #cccac0;padding:clamp(16px,4vw,38px);margin-top:32px}
+h2{font-size:22px;margin:0}#slots{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin:24px 0}
+button{font:600 17px system-ui;cursor:pointer;border:1px solid #868a81;background:white;color:inherit;padding:14px}
+button:disabled{color:#60635e;background:#efefeb;cursor:default;border-color:#deded6}
+button:enabled:hover{background:#ffe3d8}button[aria-pressed=true],button[aria-pressed=true]:hover{background:#212520;color:white}
+
+#confirm:enabled{background:#ff5935;border-color:#ff5935}#confirm:enabled:hover{background:#ff785b}
+#status{max-width:440px;margin:0}footer{border-top:1px solid;padding-top:16px}
+</style>
+<header><span>◉ Campus Radio</span><b>Booking demo</b></header>
+<main><div class="line"><h1>Studio 04</h1><div id="wave" aria-hidden="true"></div></div>
+<p>Reserve the recording booth for tomorrow. Each session lasts one hour and is free.</p>
+<section><div class="line"><h2 id="date">Tomorrow</h2><small>All times UTC</small></div>
+<fieldset id="slots" aria-label="Session times"></fieldset>
+<div class="line"><p role="status" id="status">Loading sessions…</p><button type="button" id="confirm" disabled>Reserve session →</button></div>
+</section></main><footer><span>Media building / Room 04</span><span>Class project · No real bookings</span></footer>
+<script type="module">
+const el=id=>document.getElementById(id)
+const slots=el('slots'),confirm=el('confirm'),message=el('status')
+for(let x=0;x<64;x++){
+ const bar=document.createElement('i')
+ bar.style.height=(6+92*Math.abs(Math.sin(x*.19)*Math.cos(x*.74)))+'%'
+ el('wave').append(bar)
+}
+let selected
+const time=s=>s.slice(11,16)
+async function load(note){
+ confirm.disabled=true
+ slots.replaceChildren()
+ try{
+  const response=await fetch('/api/slots')
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  el('date').textContent=new Date(data[0].slot).toLocaleDateString('en-US',{dateStyle:'full',timeZone:'UTC'})
+  for(const {slot,available} of data){
+   const button=document.createElement('button')
+   button.textContent=time(slot)+(available?'':' · Taken')
+   button.disabled=!available
+   button.setAttribute('aria-pressed','false')
+   button.onclick=()=>{
+    selected=slot
+    for(const other of slots.children)other.setAttribute('aria-pressed',String(button===other))
+    message.textContent='Selected '+time(slot)+' UTC for one hour.'
+    confirm.disabled=false
+   }
+   slots.append(button)
+  }
+  message.textContent=note || (data.some(s=>s.available)?'Choose a start time.':'Tomorrow is fully booked.')
+ }catch{message.textContent=(note||'')+' Refresh to reload availability.'}
+}
+confirm.onclick=async()=>{
+ confirm.disabled=true
+ for(const button of slots.children)button.disabled=true
+ message.textContent='Reserving…'
+ try{
+  const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slot:selected})})
+  await load(r.ok?'Reserved for '+selected.slice(0,10)+' at '+time(selected)+' UTC.':(await r.json()).error)
+ }catch{await load('Could not confirm. Check availability before retrying.')}
+}
+load()
+</script></html>

@@ -1,0 +1,1 @@
+Read AGENTS.md and .agents/skills/orchestrate/SKILL.md before starting a product. The shared protocol applies in this editor too. For one job, complete task.md and return its JSON only. Never start recursive workers.
