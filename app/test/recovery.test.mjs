@@ -121,6 +121,13 @@ test('AC-30 sample requires fresh memory and excludes removed members', async (t
   const jo = await login('Jo')
   const page = await (await fetch(origin + '/api/issues', { headers: { cookie: ada } })).json()
   assert.equal(page.rows.length, 36)
+  const first = page.rows[0]
+  const detail = await (
+    await fetch(origin + '/api/issues/' + first.id, { headers: { cookie: ada } })
+  ).json()
+  assert.ok(first.activity > 0)
+  assert.equal(first.activity, detail.history.length)
+  assert.equal(first.assignee, detail.assignee)
   assert.ok(page.rows.filter((x) => x.titleFa).length >= 30)
   const removed = await fetch(origin + '/api/members', {
     method: 'POST',

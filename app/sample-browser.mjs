@@ -44,6 +44,7 @@ try {
         )
       }
       const card = page.locator('.lane .row').first()
+      assert.equal((await card.ariaSnapshot()).split('\n')[0].match(/\bJo\b/g)?.length, 1)
       const title = await card.locator('strong').innerText()
       await card.press('Enter')
       await page.getByRole('button', { name: 'Edit issue' }).click()

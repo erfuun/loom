@@ -58,7 +58,8 @@ function avatar(name) {
   const a = badge(() => name[0], 'avatar')
   a.dataset.name = name
   a.title = name
-  a.setAttribute('aria-label', name)
+  if (board) a.setAttribute('aria-hidden', 'true')
+  else a.setAttribute('aria-label', name)
   return a
 }
 function status(r) {
@@ -292,7 +293,11 @@ async function refresh() {
     if (board) {
       const top = badge('', 'cardTop')
       const foot = badge('', 'foot')
-      const conversation = badge(() => digits(r.activity), '')
+      const conversation = badge('', '')
+      bind(conversation, (node) => {
+        node.textContent = digits(r.activity)
+        node.setAttribute('aria-label', t('Activity') + ' ' + digits(r.activity))
+      })
       top.append(meta.firstChild, meta.lastChild)
       foot.append(
         avatar(r.assignee),

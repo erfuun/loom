@@ -20,3 +20,5 @@ GET /api/issues?q=review&status=Open&offset=0 returns up to 100 matching rows,
 alongside status counts across the entire search before status filtering.
 Load more extends the visible page. Search text and a status shortcut are
 saved separately. Server-side membership and version checks apply to both views.
+
+Board cards announce the assignee once and include an activity count. The count covers edits and comments.
