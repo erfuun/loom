@@ -1,0 +1,357 @@
+const $ = (id) => document.getElementById(id)
+const el = (tag, text = '', cls = '') => {
+  const n = document.createElement(tag)
+  n.className = cls
+  n.textContent = text
+  return n
+}
+const notice = (text) => {
+  $('notice').textContent = text
+}
+const button = (text, fn, cls = '') => {
+  const b = el('button', text, cls)
+  b.type = 'button'
+  b.onclick = async () => {
+    b.disabled = true
+    try {
+      await fn()
+    } catch (e) {
+      notice(e.message)
+      if ($('dialog').open) $('dialog').close()
+    } finally {
+      b.disabled = false
+    }
+  }
+  return b
+}
+const panel = (root, title) => {
+  const n = el('section', '', 'panel')
+  n.append(el('h2', title))
+  root.append(n)
+  return n
+}
+const details = (title, data) => {
+  const n = el('details')
+  n.append(
+    el('summary', title),
+    el('pre', typeof data === 'string' ? data : JSON.stringify(data, null, 2)),
+  )
+  return n
+}
+let csrf,
+  session,
+  issues = [],
+  selected = '0-42',
+  busy = false
+window.onunhandledrejection = (e) => notice(e.reason.message)
+async function api(path, method = 'GET', body, extra = {}) {
+  const r = await fetch('/api/' + path, {
+    method,
+    headers: { 'x-csrf-token': csrf || '', ...extra },
+    body: JSON.stringify(body),
+  })
+  const x = await r.json()
+  if (!r.ok) throw Error(x.code.replaceAll('_', ' ') + '. Refresh to retry.')
+  return x
+}
+function open(title) {
+  $('heading').textContent = title
+  $('content').replaceChildren()
+  if (!$('dialog').open) $('dialog').showModal()
+  return $('content')
+}
+$('dismiss').onclick = () => $('dialog').close()
+async function act(c, action, payload = {}, confirmation) {
+  if (busy) return
+  const path = 'changes/' + c.id + '/'
+  if (!confirmation && ['publish', 'merge', 'deploy', 'rollback'].includes(action)) {
+    const { preview, key } = await api(path + 'preview', 'POST', { action, payload })
+    const content = open('Confirm ' + action)
+    content.append(
+      el('pre', JSON.stringify(preview, null, 2)),
+      button(
+        'Confirm ' + action,
+        () => {
+          $('dialog').close()
+          return act(c, action, payload, key)
+        },
+        'primary',
+      ),
+    )
+    return
+  }
+  busy = true
+  try {
+    notice('Working on ' + action + '…')
+    let job = await api(path + action, action === 'scope' ? 'PUT' : 'POST', payload, {
+      'if-match': String(c.version),
+      'idempotency-key': crypto.randomUUID(),
+      'x-confirmation': confirmation || '',
+    })
+    while (job.status === 'working') {
+      await new Promise((resolve) => setTimeout(resolve, 800))
+      job = await api('jobs/' + job.key)
+    }
+    if (job.status !== 'done')
+      throw Error(job.result?.code || 'Interrupted. Review the current state before retrying.')
+    if (action === 'scope') sessionStorage.removeItem(c.id)
+    await load()
+  } finally {
+    busy = false
+  }
+}
+function queue() {
+  const term = $('search').value.toLowerCase()
+  const list = issues.filter(
+    (c) =>
+      c.repo === Number($('repo').value) &&
+      [c.title, c.number, c.state, ...c.labels].join(' ').toLowerCase().includes(term),
+  )
+  $('queue').replaceChildren()
+  $('count').textContent = list.length
+  for (const c of list) {
+    const b = button(
+      '',
+      async () => {
+        selected = c.id
+        document.body.classList.add('open')
+        await load()
+        $('title').focus()
+      },
+      c.id === selected ? 'selected' : '',
+    )
+    b.append(
+      el('small', '#' + c.number + '   ·   ' + c.state),
+      el('span', c.title),
+      el('small', c.labels.join(' · ')),
+    )
+    $('queue').append(b)
+  }
+  if (!list.length) $('queue').append(el('p', 'No matching issues.'))
+}
+const examples = [
+  'Save a private “Needs review” filter for the current tracker user.',
+  'Sharing filters with other users.',
+  'Ada can save a filter. Jo cannot read it. A restart preserves it.',
+  'Document private views and empty results in the tracker guide.',
+  'Restore the previous verified image and preserve the SQLite volume.',
+]
+function scope(root, c) {
+  const card = panel(root, 'Scope review')
+  if (c.scope) {
+    for (const [k, v] of Object.entries(c.scope))
+      card.append(el('strong', k.toUpperCase(), 'meta'), el('p', v))
+    card.append(el('code', c.digest))
+  }
+  const form = el('form')
+  const draft = JSON.parse(sessionStorage.getItem(c.id) || 'null')
+  for (const [i, name] of ['outcome', 'exclusions', 'criteria', 'docs', 'rollback'].entries()) {
+    const label = el(
+      'label',
+      ['Outcome', 'Out of scope', 'Acceptance tests', 'Documentation impact', 'Risk and rollback'][
+        i
+      ],
+    )
+    const input = el('textarea')
+    input.name = name
+    input.required = true
+    input.maxLength = 4000
+    input.rows = 2
+    input.value = draft?.[name] ?? c.scope?.[name] ?? (c.id === '0-42' ? examples[i] : '')
+    label.append(input)
+    form.append(label)
+  }
+  form.oninput = () =>
+    sessionStorage.setItem(c.id, JSON.stringify(Object.fromEntries(new FormData(form))))
+  const submit = el('button', 'Submit scope', 'primary')
+  submit.type = 'submit'
+  form.append(submit)
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    submit.disabled = true
+    try {
+      await act(c, 'scope', Object.fromEntries(new FormData(form)))
+    } finally {
+      submit.disabled = false
+    }
+  }
+  if (c.scope) {
+    const edit = el('details')
+    edit.append(el('summary', 'Revise scope and reset approval'), form)
+    card.append(edit)
+  } else card.append(form)
+}
+async function load() {
+  notice('')
+  issues = await api('changes')
+  const local = Number($('repo').value) === 0
+  $('import').hidden = local
+  queue()
+  const root = $('change')
+  root.replaceChildren()
+  const rows = issues.filter((i) => i.repo === Number($('repo').value))
+  const row = rows.find((i) => i.id === selected) || rows[0]
+  if (!row) {
+    root.append(
+      el('h1', 'No issues imported'),
+      el('p', 'Import an issue from the selected repository.'),
+    )
+    return
+  }
+  selected = row.id
+  const c = await api('changes/' + row.id)
+  if (c.id !== selected) return
+  const top = el('div', '', 'line')
+  top.append(
+    el(
+      'span',
+      (local ? 'LOCAL REHEARSAL' : 'GITHUB') + '  /  #' + c.number + '  ·  ' + c.labels.join(' · '),
+      'meta',
+    ),
+    el('span', c.state, 'pill'),
+  )
+  const title = el('h1', c.title)
+  title.id = 'title'
+  title.tabIndex = -1
+  root.append(top, title)
+  for (const [url, label] of [
+    [c.url, 'View issue on GitHub'],
+    [c.pr?.url, 'View pull request'],
+  ])
+    if (url?.startsWith('https://github.com/')) {
+      const a = el('a', label + ' ↗ ')
+      a.href = url
+      root.append(a)
+    }
+  const steps = el('div', '', 'steps')
+  const stage = [
+    ['intake', 'scoped', 'cancelled'],
+    ['approved', 'implementing'],
+    ['failed', 'repair', 'blocked', 'passing'],
+    ['pr', 'changes', 'reviewed'],
+    ['merged', 'verified', 'active', 'rolled back'],
+  ].findIndex((a) => a.includes(c.state))
+  for (const [i, label] of ['Scope', 'Develop', 'Checks', 'Review', 'Release'].entries())
+    steps.append(el('span', label, i < stage ? 'done' : i === stage ? 'current' : ''))
+  root.append(steps)
+  const actions = {
+    scoped: ['Approve scope', 'approve'],
+    approved: ['Create worktree', 'start'],
+    implementing: ['Run checks', 'check'],
+    failed: ['Begin repair', 'repair'],
+    repair: ['Recheck repair', 'check'],
+    passing: ['Publish PR', 'publish'],
+    pr: ['Sync reviews', 'sync'],
+    changes: ['Begin repair', 'repair'],
+    reviewed: ['Merge PR', 'merge'],
+    merged: ['Verify merged commit', 'check'],
+    verified: ['Deploy locally', 'deploy'],
+    active: ['Roll back', 'rollback'],
+  }
+  const next = actions[c.state]
+  if (next) {
+    const card = panel(root, 'Next action')
+    const [label, action] = next
+    const disabled = (local || !session.writes) && ['publish', 'merge'].includes(action)
+    if (disabled)
+      card.append(
+        el('p', 'Publication is disabled. Use a write-enabled private sandbox to continue.'),
+      )
+    else {
+      if (c.id === '0-42' && action === 'check')
+        card.append(
+          el(
+            'p',
+            c.state === 'repair'
+              ? 'Commit the corrected filter and rerun all nine checks.'
+              : 'Commit the intentionally faulty saved-view change inside this local fixture. The privacy test should fail.',
+          ),
+        )
+      if (action === 'approve')
+        card.append(el('p', 'Review the scope below. Approval applies only to this revision.'))
+      const reason = el('input')
+      reason.placeholder = 'Incident reason'
+      reason.setAttribute('aria-label', 'Incident reason')
+      if (action === 'rollback') card.append(reason)
+      card.append(
+        button(
+          label,
+          () =>
+            act(
+              c,
+              action,
+              action === 'approve'
+                ? { digest: c.digest }
+                : action === 'rollback'
+                  ? { reason: reason.value }
+                  : {},
+            ),
+          'primary',
+        ),
+      )
+    }
+    if (c.path) card.append(el('pre', c.path))
+  }
+  if (c.state === 'blocked')
+    root.append(el('p', 'Repair limit reached. Review the failures and revise the scope.', 'bad'))
+  if (c.checks.length) {
+    const card = panel(root, 'Checks · ' + c.head.slice(0, 9))
+    for (const g of c.checks) {
+      const line = el('div', '', 'line')
+      line.append(
+        el('strong', g.name),
+        el('span', g.ok ? 'Passed' : g.reason, g.ok ? 'good' : 'bad'),
+      )
+      card.append(line)
+    }
+  }
+  if (c.diff) root.append(details('Review diff', c.diff))
+  if (c.reviews?.length) root.append(details('Independent review', c.reviews))
+  scope(root, c)
+  const history = panel(root, 'Activity')
+  for (const e of c.events) {
+    const item = el('div', '', 'event')
+    item.append(
+      el('strong', e.action + ' · ' + e.actor),
+      el('small', new Date(e.at).toLocaleString()),
+    )
+    if (e.body) item.append(el('pre', e.body))
+    if (Object.keys(e.detail).length) item.append(details('Evidence', e.detail))
+    history.append(item)
+  }
+  if (!['merged', 'verified', 'active', 'rolled back', 'cancelled'].includes(c.state))
+    root.append(button('Cancel change', () => act(c, 'cancel')))
+  const releases = await api('releases?repo=' + c.repo)
+  if (releases.length) root.append(details('Release history and incidents', releases))
+}
+async function listRemote(cursor = 1) {
+  const box = open('Import issues')
+  box.append(el('p', 'Loading GitHub issues…'))
+  const result = await api('repos/' + $('repo').value + '/issues?cursor=' + cursor)
+  box.replaceChildren()
+  if (!result.rows.length) box.append(el('p', 'No issues on this page.'))
+  for (const i of result.rows)
+    box.append(
+      button('#' + i.number + ' ' + i.title, async () => {
+        const c = await api('repos/' + i.repo + '/import?cursor=' + cursor, 'POST', {
+          number: i.number,
+        })
+        selected = c.id
+        $('dialog').close()
+        document.body.classList.add('open')
+        await load()
+      }),
+    )
+  if (result.next) box.append(button('Next page', () => listRemote(result.next)))
+}
+$('back').onclick = () => document.body.classList.remove('open')
+$('search').oninput = queue
+$('repo').onchange = load
+$('import').onclick = () =>
+  listRemote().catch((e) => {
+    $('content').textContent = e.message
+  })
+csrf = (await api('token')).csrf
+session = await api('session')
+for (const r of await api('repos')) $('repo').add(new Option(r.name, r.id))
+await load()

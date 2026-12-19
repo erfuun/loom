@@ -2,6 +2,12 @@
 
 Start with a product idea. A team of specialized workers proposes a scope, waits for the owner, builds a web application and reviews its own work. A local controller owns the project state and checks. You choose which AI tools supply the workers.
 
+## Local development workspace
+
+Run `npm run workspace` and `npm run tracker` after installing dependencies.
+See the [workspace guide](app/README.md) and [issue-to-repair tutorial](docs/tutorials/rehearsal.md).
+The existing workshop commands below remain available.
+
 ## Quick start
 
 Use Linux, Node.js 24, npm, Docker with a running daemon, Git and a signed-in AI client. You can also complete jobs in an editor without an installed AI CLI. From the extracted folder run these commands.

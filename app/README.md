@@ -1,0 +1,24 @@
+# Loom workspace
+
+Use Node 24 LTS or 26 LTS, npm, Git, GitHub CLI, a running Docker daemon and Chromium.
+From the repository root run `npm ci`, `npm ci --prefix app` and `npm ci --prefix examples/studio`.
+Install the matching Chromium with `npx playwright install chromium` or set CHROMIUM.
+Run `npm run workspace` and `npm run tracker` in separate terminals. Open
+http://127.0.0.1:4310 for Loom and http://127.0.0.1:4311 for Thread.
+Use a trusted local machine. There is no public multi-user server login.
+
+Start with [the rehearsal](../docs/tutorials/rehearsal.md). See
+[commands and API](../docs/reference/workspace.md), [private GitHub setup](../docs/how-to/github.md),
+[workflow design](../docs/explanation/decisions.md) and [recovery](RUNBOOK.md).
+
+GET /api/session establishes the local cookie. Read GET /api/token and send the
+returned csrf value in X-CSRF-Token with the matching Origin on writes.
+GET /api/changes lists issues. PUT /api/changes/0-42/scope with If-Match equal
+to the current version, a unique Idempotency-Key and the five text fields
+outcome, exclusions, criteria, docs and rollback. A stale version returns 409.
+Use synthetic content only in rehearsals. Local issue 42 deliberately fails the
+privacy test on its first candidate. Never publish the broken revision.
+
+Run `npm run verify` at the root, `npm run e2e --prefix app` for browser tests and
+`npm run rehearsal` for Docker checks and rollback. See [contribution rules](../CONTRIBUTING.md).
+No hosted deployment or GitHub write is required to use the local examples.

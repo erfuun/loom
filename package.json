@@ -6,6 +6,10 @@
     "node": ">=24"
   },
   "scripts": {
+    "workspace": "npm --prefix app start",
+    "tracker": "npm --prefix app run tracker",
+    "rehearsal": "node app/rehearse.mjs && node app/rollback-test.mjs",
+    "feature:check": "node app/policy.mjs",
     "start": "node engine/start.mjs",
     "review": "node scripts/loom.mjs review",
     "approve": "node scripts/loom.mjs approve",

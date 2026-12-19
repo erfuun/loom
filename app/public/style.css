@@ -1,0 +1,292 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    15px / 1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+  color: #1c273b;
+  background: white;
+}
+header {
+  height: 68px;
+  padding: 0 3%;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  border-bottom: 1px solid #e0e4ec;
+}
+header strong {
+  font-size: 24px;
+  letter-spacing: -1px;
+}
+.logo {
+  color: #4259d3;
+}
+a {
+  color: #344fc1;
+  text-underline-offset: 4px;
+}
+header a {
+  margin-left: auto;
+  text-decoration: none;
+  font-weight: 600;
+}
+.identity,
+.pill,
+#count {
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: #e9effe;
+  color: #3048a8;
+  font-size: 13px;
+  font-weight: 600;
+}
+.layout {
+  display: grid;
+  grid-template-columns: 312px minmax(0, 1fr);
+  min-height: calc(100vh - 68px);
+}
+aside {
+  background: #f7f8fb;
+  border-right: 1px solid #e3e7ed;
+  padding: 28px 20px;
+}
+main {
+  padding: 32px clamp(24px, 5vw, 80px);
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  padding: 10px 13px;
+  border: 1px solid #cdd4df;
+  background: white;
+  border-radius: 8px;
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  margin: 6px 0 12px;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.primary {
+  background: #364fd1;
+  color: white;
+  border-color: #364fd1;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+:focus-visible {
+  outline: 3px solid #bb5300;
+  outline-offset: 2px;
+}
+label {
+  font-weight: 600;
+  font-size: 14px;
+}
+aside label,
+.meta {
+  font-size: 12px;
+  letter-spacing: 1px;
+  font-weight: 700;
+  color: #555f76;
+}
+hr {
+  margin: 16px 0;
+  border: 0;
+  border-bottom: 1px solid #dfe4eb;
+}
+.line,
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.line {
+  justify-content: space-between;
+}
+h1 {
+  font-size: clamp(25px, 3vw, 37px);
+  line-height: 1.2;
+  letter-spacing: -1px;
+  margin: 15px 0 24px;
+}
+h2 {
+  font-size: 18px;
+  margin: 8px 0;
+}
+p,
+.crumb,
+small {
+  color: #57647a;
+}
+#queue button {
+  width: 100%;
+  background: transparent;
+  border-color: transparent;
+  display: grid;
+  text-align: left;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 14px;
+}
+nav small {
+  font-weight: 450;
+}
+nav .selected {
+  background: #e6ecff;
+  color: #233fa4;
+  border-color: #ccd7ff;
+}
+.steps {
+  display: flex;
+  gap: 5px;
+  margin: 22px 0 30px;
+}
+.steps span {
+  flex: 1;
+  color: #657188;
+  font-size: 13px;
+  border-top: 4px solid #e2e6ed;
+  padding-top: 8px;
+}
+.steps .done {
+  border-color: #149372;
+  color: #10664e;
+}
+.steps .current {
+  border-color: #4058cd;
+  color: #3045ba;
+  font-weight: 700;
+}
+.panel {
+  border: 1px solid #dfe4ee;
+  border-radius: 14px;
+  padding: 22px;
+  margin: 20px 0;
+  box-shadow: 0 3px 8px #21345a06;
+}
+.panel h2 {
+  margin-top: 0;
+}
+.panel p {
+  margin: 6px 0 16px;
+}
+.bad,
+#notice {
+  color: #a83020;
+}
+.good {
+  color: #096343;
+}
+#notice:not(:empty) {
+  background: #fff4e2;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+pre,
+code {
+  font:
+    13px / 1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre {
+  background: #f5f7fb;
+  border-radius: 8px;
+  padding: 12px;
+  max-height: 340px;
+  overflow: auto;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+dialog {
+  border: 1px solid #ced5e1;
+  border-radius: 14px;
+  width: min(94%, 560px);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #13204066;
+}
+#back {
+  display: none;
+}
+#content button {
+  display: block;
+  margin: 10px 0;
+}
+textarea {
+  resize: vertical;
+}
+details {
+  padding: 11px 0;
+  border-bottom: 1px solid #e5e9f0;
+}
+.event {
+  padding: 12px 0;
+  border-top: 1px solid #e5e9f0;
+}
+.event small {
+  display: block;
+}
+#dialog input {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .layout {
+    display: block;
+  }
+  .crumb,
+  .identity {
+    display: none;
+  }
+  header {
+    gap: 10px;
+    padding: 0 16px;
+  }
+  main {
+    padding: 18px;
+  }
+  #back {
+    display: block;
+    margin-bottom: 18px;
+  }
+  body.open aside,
+  body:not(.open) main {
+    display: none;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .steps span {
+    font-size: 11px;
+  }
+  body:not(.open) aside {
+    min-height: calc(100vh - 68px);
+  }
+}

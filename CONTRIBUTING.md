@@ -18,6 +18,9 @@ examples. Reopen scope review for changed requirements. Keep progress out of app
 
 ## Pull requests
 
+Use Conventional Commits for changes. Pair feature changes with behavior tests
+and an update to the relevant guide. Use a tutorial for learning, a how-to for
+a task, reference pages for contracts and explanations for design decisions.
 Keep each change focused. Link the issue or explain the motivation. Map acceptance
 criteria to tests, include commands and observed results, and identify skipped checks.
 Attach before and after screenshots for UI changes. Explain risks and rollback.

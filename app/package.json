@@ -12,6 +12,6 @@
     "check": "node build.mjs check",
     "test": "node --test test/*.test.mjs reference/test.mjs",
     "build": "node build.mjs",
-    "e2e": "node browser.mjs"
+    "e2e": "node browser.mjs && node console-browser.mjs"
   }
 }
