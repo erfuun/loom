@@ -86,12 +86,47 @@ test('AC-17 first filtered page of 1000 persisted records', async (t) => {
         await fetch(origin + '/api/issues?q=report', { headers: { cookie } })
       ).json()
       assert.equal(data.rows.length, 100)
+      assert.equal(data.counts.Open, 996)
       if (i) times.push(performance.now() - start)
     }
+    const tail = await (
+      await fetch(origin + '/api/issues?q=report&offset=900&status=Open', { headers: { cookie } })
+    ).json()
+    assert.equal(tail.rows.length, 96)
+    assert.equal(tail.rows.at(-1).id, 5)
     const p95 = times.sort((a, b) => a - b)[47]
     console.log('p95 ms', p95.toFixed(2))
     assert.ok(p95 < 300)
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }
+})
+test('AC-30 sample requires fresh memory and excludes removed members', async (t) => {
+  assert.throws(() => tracker(join(dir(t), 'workspace.db'), true), /isolated/)
+  const s = tracker(':memory:', true).listen(0, '127.0.0.1')
+  await once(s, 'listening')
+  t.after(() => s.close())
+  const origin = 'http://127.0.0.1:' + s.address().port
+  const { csrf } = await (await fetch(origin + '/api/token')).json()
+  const headers = { origin, 'x-csrf-token': csrf }
+  async function login(name) {
+    const r = await fetch(origin + '/api/session', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name }),
+    })
+    return r.headers.get('set-cookie').split(';')[0]
+  }
+  const ada = await login('Ada')
+  const jo = await login('Jo')
+  const page = await (await fetch(origin + '/api/issues', { headers: { cookie: ada } })).json()
+  assert.equal(page.rows.length, 36)
+  assert.ok(page.rows.filter((x) => x.titleFa).length >= 30)
+  const removed = await fetch(origin + '/api/members', {
+    method: 'POST',
+    headers: { ...headers, cookie: ada },
+    body: JSON.stringify({ name: 'Jo', add: false }),
+  })
+  assert.equal(removed.status, 200)
+  assert.equal((await fetch(origin + '/api/issues', { headers: { cookie: jo } })).status, 401)
 })

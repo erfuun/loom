@@ -32,3 +32,30 @@ defaults 14310 and 14311. GitHub remains read-only. No public deployment.
 Manual screen-reader and translation review, public search engine indexing and
 live GitHub Actions remain unverified. The generated example is private.
 No real contact records, currency conversion or external publication were used.
+
+## Design exploration · 0d6f5575030e
+
+Compared with the local visual-baseline-1 tag at 0050ea0. Eight baseline
+captures are in .loom/visual-baseline-0050ea0. Results for the current apps
+are in app/test-results. The new 768 px size has no historical capture.
+
+- AC-26 and AC-27. The local showcase at .loom/lesson-1797724000360 includes
+  concepts.txt, visual-history.json and six pairs of screenshots. The fixture
+  uses a scripted verdict. Automated checks verify structure, known cosmetic
+  duplicates, missing or changed images and bounded repair. Evaluating originality
+  and resolving subjective findings still requires local visual review.
+- AC-28. Keyboard inspection of issue 42 retained draft text and caused no
+  writes. The Checks comparison reads separate rehearsal results. It never
+  changes approval or promotion state. The 768 px Persian comparison exposed
+  clipped textareas. Single-column fields and content sizing corrected it.
+  Reload now localizes untouched examples while retaining edits.
+- AC-29 and AC-30. The board uses the same versioned edits as the list.
+  Initial sample previews collapsed under flex sizing. A new browser assertion
+  checks their rendered height. Tested return focus, stale edits from a second
+  browser context, Persian search, empty results, member removal and counts
+  beyond 100 rows. Sample sessions use a separate cookie and in-memory database.
+- npm run verify passed 18 framework tests, 1 Studio test and 13 application
+  tests. npm run e2e --prefix app exercised Chrome at 375, 768 and 1440 px.
+  npm run rehearsal reproduced the privacy failure, verified repair and
+  exercised rollback locally. No live GitHub writes, paid providers, production
+  deployment, physical-device testing or independent human review.

@@ -8,9 +8,16 @@ http://127.0.0.1:14310 for Loom and http://127.0.0.1:14311 for Thread.
 Use a trusted local machine. There is no public multi-user server login.
 
 In Thread, select **In review** to find the keyboard navigation issue.
-Status counts reflect the first 100 search results returned by Thread. Typing a new search clears the status
+Status counts cover all matches. Load more retrieves the next 100.
+Select Board to group issues by status. Press Enter on a card to inspect it
+and Escape to return. The list uses the same search and selection.
+Run `npm run sample` from the repository root for the disposable 36-issue
+board at http://127.0.0.1:14312. Its changes last until the process stops. Typing a new search clears the status
 selection. Save view stores the search text, or the status text when search is empty.
-In Loom, select issue 42 and edit the outcome. The draft indicator confirms that
+In Loom, select a stage to read its events or prerequisites. After a local
+`npm run rehearsal`, Checks on issue 42 includes a separate comparison from
+`test-results/rehearsal/checks.json`. It has no effect on release eligibility.
+Select issue 42 and edit the outcome. The draft indicator confirms that
 the draft is stored in the current tab. Only submission sends it to the workspace.
 
 Use the language switcher in the header or a dialog. See the

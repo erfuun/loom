@@ -7,6 +7,7 @@
   },
   "scripts": {
     "workspace": "npm --prefix app start",
+    "sample": "node app/reference/server.mjs --sample",
     "tracker": "npm --prefix app run tracker",
     "rehearsal": "node app/rehearse.mjs && node app/rollback-test.mjs",
     "feature:check": "node app/policy.mjs",

@@ -1,3 +1,4 @@
+import { populate } from './sample.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { serve, requireThat as ok } from './http.mjs'
@@ -12,7 +13,9 @@ const valid = (v, choices) => {
   ok(choices.includes(v), 422, 'INVALID_OPTION')
   return v
 }
-export function tracker(path) {
+export function tracker(path, sample = false) {
+  if (sample && path !== ':memory:') throw Error('Sample requires isolated memory')
+  let translations
   const db = new DatabaseSync(path)
   db.function(
     'normalize_search',
@@ -29,7 +32,7 @@ export function tracker(path) {
           t(status),
           t(priority),
           t(label),
-          id <= 4 ? t(title) : '',
+          id <= 4 ? t(title) : (translations?.titles.get(id) ?? ''),
         ].join(' '),
       ),
   )
@@ -57,6 +60,12 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
         label,
       )
   }
+  if (sample) translations = populate(db)
+  const localize = (row) => ({
+    ...row,
+    titleFa: translations?.titles.get(row.id),
+  })
+  const cookieName = sample ? 'thread_sample' : 'tracker'
   const sessions = new Map()
   const members = () =>
     db
@@ -73,12 +82,18 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
   const server = serve(
     new URL('./public/', import.meta.url),
     ({ p, method, body: b, headers, res, query }) => {
-      const sid = headers.cookie?.match(/(?:^|; )tracker=([\w-]+)/)?.[1]
+      const sid = headers.cookie
+        ?.split('; ')
+        .find((c) => c.startsWith(cookieName + '='))
+        ?.slice(cookieName.length + 1)
       if (p === '/api/session' && method === 'POST') {
         const token = randomUUID()
         sessions.delete(sid)
         sessions.set(token, valid(b.name, members()))
-        res.setHeader('Set-Cookie', 'tracker=' + token + '; HttpOnly; SameSite=Strict; Path=/')
+        res.setHeader(
+          'Set-Cookie',
+          cookieName + '=' + token + '; HttpOnly; SameSite=Strict; Path=/',
+        )
         return { name: b.name }
       }
       if (p === '/api/session' && method === 'DELETE') {
@@ -121,24 +136,39 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
       }
       if (p === '/api/issues' && method === 'GET') {
         const term = searchKey(query.get('q') || '')
+        const where = 'instr(normalize_search(title,status,label,assignee,priority,id),?)>0'
+        const counts = Object.fromEntries(
+          db
+            .prepare('SELECT status,count(*) AS n FROM issues WHERE ' + where + ' GROUP BY status')
+            .all(term)
+            .map(({ status, n }) => [status, n]),
+        )
+        const filter = query.get('status') || ''
         const rows = db
           .prepare(
-            'SELECT * FROM issues WHERE instr(normalize_search(title,status,label,assignee,priority,id),?)>0 ORDER BY id DESC LIMIT 100 OFFSET ?',
+            'SELECT *, (SELECT count(*) FROM history WHERE issue=issues.id) AS activity FROM issues WHERE ' +
+              where +
+              " AND (?='' OR status=?) ORDER BY id DESC LIMIT 100 OFFSET ?",
           )
-          .all(term, Math.max(0, Number(query.get('offset')) || 0))
-        return { user, members: members(), rows, enabled }
+          .all(term, filter, filter, Math.max(0, Number(query.get('offset')) || 0))
+          .map(localize)
+        return { user, members: members(), rows, enabled, counts, sample }
       }
       const m = p.match(/^\/api\/issues\/(\d+)(\/comments)?$/)
       if (m && issue(+m[1])) {
         const row = issue(+m[1])
         if (method === 'GET')
           return {
-            ...row,
+            ...localize(row),
             history: db
               .prepare(
                 'SELECT * FROM history LEFT JOIN activity_type USING(id) WHERE issue=? ORDER BY id',
               )
-              .all(row.id),
+              .all(row.id)
+              .map((h) => ({
+                ...h,
+                noteFa: translations?.comments.get(h.id),
+              })),
           }
         if (method === 'POST' && m[2]) {
           note(row.id, user, text(b.note, 1000))
@@ -183,8 +213,11 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
   return server
 }
 if (import.meta.main)
-  tracker(process.env.DB_PATH || 'tracker.sqlite').listen(
-    Number(process.env.PORT || 14311),
+  tracker(
+    process.argv.includes('--sample') ? ':memory:' : process.env.DB_PATH || 'tracker.sqlite',
+    process.argv.includes('--sample'),
+  ).listen(
+    Number(process.env.PORT || (process.argv.includes('--sample') ? 14312 : 14311)),
     process.env.CONTAINER === '1' ? '0.0.0.0' : '127.0.0.1',
     () => console.log('Tracker ready'),
   )

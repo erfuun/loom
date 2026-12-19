@@ -19,6 +19,8 @@ const sample = fileURLToPath(new URL('./reference/', import.meta.url))
 const read = (path) => readFileSync(join(sample, path), 'utf8')
 const paths = [
   'server.mjs',
+  'sample.mjs',
+  'public/tehran.svg',
   'http.mjs',
   'views.mjs',
   'test.mjs',

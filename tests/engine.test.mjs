@@ -1,3 +1,4 @@
+import { archive, verifyCaptures } from '../engine/visual.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
@@ -153,4 +154,64 @@ test('editor handoff accepts structured answers and resumes without installed AI
   }
   await flow.run()
   assert.equal(flow.state.stage, 'questions')
+})
+test('AC-26 three structurally distinct concepts and bilingual sketches precede approval', async (t) => {
+  const { root, flow } = setup(t)
+  await plan(flow)
+  const experience = flow.state.scope.experience
+  const sheet = readFileSync(join(root, 'concepts.txt'), 'utf8')
+  for (const concept of experience.concepts) {
+    assert.ok(
+      sheet.includes(concept.mobile) &&
+        sheet.includes(concept.desktop) &&
+        sheet.includes(concept.fa),
+    )
+  }
+  assert.throws(() => check('experience', { ...experience, concepts: [] }), /three/)
+  assert.throws(
+    () =>
+      check('experience', {
+        ...experience,
+        concepts: experience.concepts.map((c, i) => ({
+          ...c,
+          navigation: ['Red tabs', 'Blue tabs', 'Green tabs'][i],
+        })),
+      }),
+    /Distinct/,
+  )
+  assert.throws(() => check('visual', { comparison: 'Fine', findings: [] }), /findings/)
+})
+test('AC-27 visual defects enter bounded repair and cannot earn release evidence', async (t) => {
+  const { root, flow } = setup(t, {
+    execute: async (role, input) =>
+      role === 'visual'
+        ? {
+            comparison: 'Tablet defect',
+            findings: [
+              {
+                severity: 'blocking',
+                location: 'fa 768',
+                observation: 'Title hidden',
+                fix: 'Wrap it',
+              },
+            ],
+          }
+        : fixture(role, input),
+  })
+  flow.approve(await plan(flow), 'Ada')
+  await flow.run()
+  assert.equal(flow.state.stage, 'blocked')
+  assert.equal(flow.state.visualHistory.length, 2)
+  assert.match(flow.state.failure[0], /Title hidden/)
+  assert.ok(!readdirSync(root).includes('evidence.json'))
+})
+test('AC-27 missing or changed captures fail closed', (t) => {
+  const { root } = setup(t)
+  assert.throws(() => archive(root, [], 1, 0), /Missing visual evidence/)
+  const path = join(root, 'changed.png')
+  writeFileSync(path, 'modified')
+  assert.throws(
+    () => verifyCaptures(Array.from({ length: 12 }, () => ({ path, hash: 'old' }))),
+    /Changed screenshot/,
+  )
 })

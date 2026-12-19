@@ -39,7 +39,7 @@ export async function browserTest(url, output, feature = true) {
   const browser = await chromium.launch({ executablePath })
   const violations = []
   try {
-    for (const width of [375, 1440]) {
+    for (const width of [375, 768, 1440]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         reducedMotion: 'reduce',
@@ -61,6 +61,14 @@ export async function browserTest(url, output, feature = true) {
       assert.equal(await page.locator('#list .row').count(), 1)
       await page.locator('#filters').getByRole('button', { name: /همه/ }).click()
       await page.locator('#list .row').nth(3).waitFor()
+      await page.locator('#grid').click()
+      await page.locator('.lane .row').first().waitFor()
+      assert.equal(await page.locator('.lane').count(), 4)
+      await page.locator('.lane .row').first().press('Enter')
+      await page.locator('#drawer[open] #detail h2').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('.row.active:focus').waitFor()
+      await page.locator('#lines').click()
       await page.locator('#add').click()
       const draft = 'رفع خطای API در PR #42'
       await page.locator('input[name=title]').fill(draft)
@@ -111,7 +119,7 @@ if (import.meta.main) {
   await once(s, 'listening')
   try {
     assert.deepEqual(await browserTest('http://127.0.0.1:' + s.address().port, 'test-results'), [])
-    console.log('Tracker passed at 375 and 1440 px')
+    console.log('Tracker passed at 375, 768 and 1440 px')
   } finally {
     s.close()
   }

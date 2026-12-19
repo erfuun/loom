@@ -32,6 +32,7 @@ export function serve(root, api) {
         if (p === '/health' || p === '/ready') return send(200, { ready: true })
         if (p === '/api/token') return send(200, { csrf })
         const shared = {
+          '/tehran.svg': 'image/svg+xml',
           '/tile.svg': 'image/svg+xml',
           '/ui.js': 'text/javascript; charset=utf-8',
           '/locale.js': 'text/javascript; charset=utf-8',

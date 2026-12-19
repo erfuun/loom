@@ -40,3 +40,10 @@ SQLite backups and a restore drill. Monitor queue age, expired leases, failed ch
 GitHub throttling, health and free disk. Surface issues locally to the operator.
 On incident freeze promotion, reconcile in-flight work, verify the previous image,
 restore service, check data and log the outcome. No remote rollout in this scope.
+
+## Visual revision sequence
+
+1. AC-26 and AC-27. Extend the design task, structured output, review and evidence checks. Test missing concepts, cosmetic duplicates, missing captures, blocking findings, repair and compatibility with existing work. Use the existing handoff flow.
+2. AC-28. Exercise the timeline with the issue 42 rehearsal. Inspect failed and repaired runs, verify no mutation on navigation and preserve draft text. Show actual evidence only.
+3. AC-29 and AC-30. Build the isolated sample and exercise list to board to edit to reopen, keyboard return, permission failure, conflict recovery, filter privacy and more than 100 matches. Reuse the existing tracker authorization and version checks.
+4. Compare both apps with local captures from 0050ea0. Review Persian and English at all three widths, keyboard and reduced-motion behavior, empty and error states. Record findings and remaining limits. Run npm run verify, app browser tests and the isolated failure, repair and rollback rehearsal. Leave external writes disabled.

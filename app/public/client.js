@@ -140,6 +140,7 @@ function queue() {
       c.id === selected ? 'selected' : '',
     )
     b.setAttribute('aria-current', String(c.id === selected))
+    b.dataset.state = c.state
     b.append(
       el('small', () => '⁦#' + digits(c.number) + '⁩' + ' · ' + t(c.state)),
       el('strong', () => (c.repo ? c.title : t(c.title))),
@@ -156,8 +157,163 @@ const examples = [
   'Document private views and empty results in the tracker guide.',
   'Restore the previous verified image and preserve the SQLite volume.',
 ]
+const phases = [
+  {
+    label: 'Scope',
+    events: ['import', 'scope', 'approve', 'cancel'],
+    hint: 'Record a scope for this issue.',
+    icon: 'scope',
+  },
+  {
+    label: 'Develop',
+    events: ['start'],
+    hint: 'Approve the scope to start development.',
+    icon: 'branch',
+  },
+  {
+    label: 'Checks',
+    events: ['check', 'repair'],
+    hint: 'Create a worktree and run checks.',
+    icon: 'criteria',
+  },
+  {
+    label: 'Review',
+    events: ['publish', 'sync'],
+    hint: 'Pass checks and publish a pull request.',
+    icon: 'chat',
+  },
+  {
+    label: 'Release',
+    events: ['merge', 'deploy', 'rollback'],
+    hint: 'Obtain independent approval and merge.',
+    icon: 'rollback',
+  },
+]
+function eventItem(e) {
+  const item = el('div', '', 'event')
+  item.append(
+    el('strong', () => t(e.action) + ' · ' + t(e.actor)),
+    el('small', () => stamp(e.at)),
+  )
+  if (e.detail.head) item.append(el('code', e.detail.head.slice(0, 10)))
+  if (e.detail.checks) {
+    const gates = el('div', '', 'gates')
+    for (const g of e.detail.checks) {
+      const label = el('span', '', g.ok ? 'good' : 'bad')
+      label.append(
+        icon(g.ok ? 'check' : 'exclusions'),
+        el(
+          'span',
+          () =>
+            t(g.name) +
+            ' · ' +
+            t(g.ok ? 'Passed' : g.reason?.startsWith('Skipped') ? g.reason : 'Failed'),
+        ),
+      )
+      gates.append(label)
+    }
+    item.append(gates)
+  }
+  if (e.body) item.append(el('pre', e.body))
+  if (Object.keys(e.detail).length) item.append(details('Evidence', e.detail))
+  return item
+}
+function compareRuns(runs) {
+  const box = el('div', '', 'comparison')
+  box.append(el('h3', 'Recorded rehearsal'), el('small', 'Separate from this change'))
+  const table = el('table')
+  const head = el('tr')
+  for (const label of ['Checks', 'Baseline', 'Fault introduced', 'Repair'])
+    head.append(el('th', label))
+  table.append(head)
+  for (const name of ['Commit', ...runs[0].checks.map((g) => g.name)]) {
+    const tr = el('tr')
+    tr.append(el('th', name))
+    for (const run of runs) {
+      const g = run.checks.find((x) => x.name === name)
+      if (name === 'Commit') {
+        const cell = el('td', () => run.head.slice(0, 7))
+        cell.dir = 'ltr'
+        tr.append(cell)
+      } else {
+        const skipped = !g || g.reason?.startsWith('Skipped')
+        const cell = el(
+          'td',
+          skipped ? 'Skipped' : g.ok ? 'Passed' : 'Failed',
+          skipped ? '' : g.ok ? 'good' : 'bad',
+        )
+        tr.append(cell)
+      }
+    }
+    table.append(tr)
+  }
+  box.append(table)
+  return box
+}
+function timeline(root, c, stage) {
+  const track = el('div', '', 'steps')
+  const dial = el('div', '', 'dial dial' + stage)
+  dial.setAttribute('aria-hidden', 'true')
+  const face = el('div', '', 'face')
+  face.append(
+    el('small', 'Stage'),
+    el('strong', () => digits(String(stage + 1).padStart(2, '0'))),
+    el('small', phases[stage]?.label || ''),
+  )
+  dial.append(face)
+  root.querySelector('.hero').append(dial)
+  const section = el('section', '', 'panel inspect')
+  section.hidden = true
+  section.id = 'stage-evidence'
+  const close = () => {
+    const active = track.querySelector('[aria-expanded=true]')
+    active?.setAttribute('aria-expanded', 'false')
+    section.hidden = true
+    active?.focus()
+  }
+  section.onkeydown = (e) => {
+    if (e.key === 'Escape') close()
+  }
+  for (const [i, phase] of phases.entries()) {
+    const records = c.events.filter((e) => phase.events.includes(e.action))
+    const step = el('button', '', i < stage ? 'done' : i === stage ? 'current' : '')
+    step.type = 'button'
+    step.setAttribute('aria-expanded', 'false')
+    step.setAttribute('aria-controls', section.id)
+    if (i === stage) step.setAttribute('aria-current', 'step')
+    const node = el('b')
+    node.append(icon(i < stage ? 'check' : phase.icon))
+    step.append(node, el('span', phase.label))
+    if (i === 2 && c.rehearsal?.length) {
+      step.classList.add('hasReplay')
+      bind(step, (n) => {
+        n.title = t('Recorded rehearsal')
+      })
+    }
+    if (records.length) step.append(el('small', () => digits(records.length)))
+    step.onclick = () => {
+      const wasOpen = step.getAttribute('aria-expanded') === 'true'
+      close()
+      if (wasOpen) return
+      const head = el('div', '', 'line')
+      head.append(
+        el('h2', () => t('Stage evidence') + ' · ' + t(phase.label)),
+        button('Close evidence', close),
+      )
+      section.replaceChildren(head, ...records.map(eventItem))
+      if (!records.length) section.append(el('p', phase.hint))
+      if (i === 2 && c.rehearsal?.length) section.append(compareRuns(c.rehearsal))
+      step.setAttribute('aria-expanded', 'true')
+      section.hidden = false
+      step.focus({ preventScroll: true })
+    }
+    track.append(step)
+  }
+  root.append(track, section)
+}
 function scope(root, c) {
   const card = panel(root, 'Scope review')
+  card.classList.add('scopeCard')
   if (c.scope) {
     for (const [k, v] of Object.entries(c.scope))
       card.append(
@@ -200,7 +356,7 @@ function scope(root, c) {
     input.maxLength = 4000
     input.rows = 2
     input.value = draft?.[name] ?? c.scope?.[name] ?? ''
-    if (!draft && !c.scope && c.id === '0-42') {
+    if (draft?.[name] === undefined && !c.scope && c.id === '0-42') {
       let edited = false
       input.oninput = () => {
         edited = true
@@ -214,8 +370,10 @@ function scope(root, c) {
   }
   const saved = el('small', draft ? 'Draft saved in this tab' : '')
   saved.setAttribute('role', 'status')
-  form.oninput = () => {
-    sessionStorage.setItem(c.id, JSON.stringify(Object.fromEntries(new FormData(form))))
+  const edits = { ...draft }
+  form.oninput = ({ target }) => {
+    edits[target.name] = target.value
+    sessionStorage.setItem(c.id, JSON.stringify(edits))
     localized(saved, 'Draft saved in this tab')
   }
   const submit = el('button', 'Submit scope', 'primary')
@@ -278,6 +436,15 @@ async function load() {
   title.tabIndex = -1
   const hero = el('div', '', 'hero')
   hero.append(top, title)
+  const last = c.events[0]
+  if (last) {
+    const latest = el('div', '', 'latest')
+    latest.append(
+      icon('activity'),
+      el('span', () => t('Latest event') + ' · ' + t(last.action) + ' · ' + stamp(last.at)),
+    )
+    hero.append(latest)
+  }
   root.append(hero)
   for (const [url, label] of [
     [c.url, 'View issue on GitHub'],
@@ -288,7 +455,6 @@ async function load() {
       a.href = url
       root.append(a)
     }
-  const steps = el('div', '', 'steps')
   const stage = [
     ['intake', 'scoped', 'cancelled'],
     ['approved', 'implementing'],
@@ -296,16 +462,7 @@ async function load() {
     ['pr', 'changes', 'reviewed'],
     ['merged', 'verified', 'active', 'rolled back'],
   ].findIndex((a) => a.includes(c.state))
-  for (const [i, label] of ['Scope', 'Develop', 'Checks', 'Review', 'Release'].entries()) {
-    const step = el('span', '', i < stage ? 'done' : i === stage ? 'current' : '')
-    const number = el('b')
-    if (i < stage) number.append(icon('check'))
-    else localized(number, () => digits(i + 1))
-    if (i === stage) step.setAttribute('aria-current', 'step')
-    step.append(number, el('span', label))
-    steps.append(step)
-  }
-  root.append(steps)
+  timeline(root, c, stage)
   const actions = {
     scoped: ['Approve scope', 'approve'],
     approved: ['Create worktree', 'start'],
@@ -390,16 +547,7 @@ async function load() {
   scope(root, c)
   const history = panel(root, 'Activity')
   if (!c.events.length) history.append(el('p', 'No activity yet'))
-  for (const e of c.events) {
-    const item = el('div', '', 'event')
-    item.append(
-      el('strong', () => t(e.action) + ' · ' + t(e.actor)),
-      el('small', () => stamp(e.at)),
-    )
-    if (e.body) item.append(el('pre', e.body))
-    if (Object.keys(e.detail).length) item.append(details('Evidence', e.detail))
-    history.append(item)
-  }
+  for (const e of c.events) history.append(eventItem(e))
   if (!['merged', 'verified', 'active', 'rolled back', 'cancelled'].includes(c.state))
     root.append(button('Cancel change', () => act(c, 'cancel')))
   const releases = await api('releases?repo=' + c.repo)

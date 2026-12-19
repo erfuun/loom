@@ -14,6 +14,28 @@ Run `npm run workspace` and `npm run tracker` after installing dependencies.
 See the [workspace guide](app/README.md) and [issue-to-repair tutorial](docs/tutorials/rehearsal.md).
 The existing workshop commands below remain available.
 
+### Compare design directions
+
+Run `npm run sample` to open a separate in-memory Thread board at
+http://127.0.0.1:14312. The board resets when that process exits.
+In Loom, open issue 42 and choose Checks after running `npm run rehearsal`
+to compare the recorded check runs. The comparison cannot advance the live issue.
+
+New workshop projects write a bilingual comparison to `.loom/ID/concepts.txt`
+beside the reviewed scope. Review the three navigation and interaction sketches,
+their tradeoffs, the recommended concept and acceptance checks. Request changes
+with `npm run loom -- answer ID "Use the second concept because ..."` before
+approving the updated review ID. The recommendation in the approved scope is
+the implementation choice.
+
+After automated checks, the visual review stays in the editor for every real
+provider. Open the printed visual task and its local screenshots, compare both
+languages and all three widths with the approved concept and any previous attempt.
+Record the comparison, findings and proposed or verified fixes in the task's
+`answer.json`. Rerun `npm run loom -- run ID`. Blocking findings enter the
+existing two-repair limit. See `visual-history.json` for the review trail.
+The scripted showcase demonstrates the workflow without human signoff.
+
 ## Quick start
 
 Use Linux, Node.js 24, npm, Docker with a running daemon, Git and a signed-in AI client. You can also complete jobs in an editor without an installed AI CLI. From the extracted folder run these commands.

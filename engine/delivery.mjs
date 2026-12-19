@@ -81,7 +81,7 @@ jobs:
       - run: .github/loom/node_modules/.bin/playwright install --with-deps chromium
       - run: |
           for language in fa en; do
-            for width in 375 1440; do
+            for width in 375 768 1440; do
               id=$(docker run -d --cap-drop=ALL -p 127.0.0.1::3000 candidate)
               trap 'docker rm -f "$id"' EXIT
               url=http://$(docker port "$id" 3000/tcp)
@@ -224,7 +224,7 @@ export async function verify(root, files, scope) {
   const browser = []
   let health
   for (const lang of ['fa', 'en'])
-    for (const width of [375, 1440]) {
+    for (const width of [375, 768, 1440]) {
       const id = await command('docker', [
         'run',
         '-d',

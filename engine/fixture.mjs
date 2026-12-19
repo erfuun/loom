@@ -29,7 +29,53 @@ export const fixture = async (role, input) => {
         }
   }
   if (role === 'experience')
-    return { ...report, report: 'Radio poster, compact time grid, live region for conflicts.' }
+    return {
+      ...report,
+      report: 'Campus radio booking',
+      task: 'Reserve an hour tomorrow',
+      recommended: 'Schedule',
+      rationale: 'Students can compare free hours between classes.',
+      acceptance: ['Available times and reservation result visible without horizontal scrolling'],
+      concepts: [
+        [
+          'Schedule',
+          'Hour grid',
+          '[Day | hours][Reserve]',
+          '[Day] / [hours] / [Reserve]',
+          'Choose a free hour',
+          'Heavy labels at narrow widths',
+          'Bold broadcast sans',
+        ],
+        [
+          'Dial',
+          'Frequency dial',
+          '[Dial][Time and confirm]',
+          '[Time] / [Stepper] / [Confirm]',
+          'Step through slots',
+          'Harder to compare availability',
+          'Tabular digits',
+        ],
+        [
+          'Ticket',
+          'Guided form',
+          '[Time menu][Ticket preview]',
+          '[Select] / [Ticket]',
+          'Preview a reservation slip',
+          'Adds a confirmation step',
+          'Editorial serif',
+        ],
+      ].map(([name, navigation, desktop, mobile, interaction, tradeoff, typography]) => ({
+        name,
+        navigation,
+        desktop,
+        mobile,
+        interaction,
+        tradeoff,
+        typography,
+        fa: 'رزرو استودیو',
+        en: 'Book studio',
+      })),
+    }
   if (role === 'research')
     return {
       ...report,
@@ -103,6 +149,18 @@ export const fixture = async (role, input) => {
     return {
       summary: role,
       files: Object.entries(files[role]).map(([path, content]) => ({ path, content })),
+    }
+  if (role === 'visual')
+    return {
+      comparison: 'Scripted example only. No human visual review.',
+      findings: [
+        {
+          location: 'Schedule',
+          severity: 'minor',
+          observation: 'Visual judgment outside fixture',
+          fix: 'Inspect captures before real delivery',
+        },
+      ],
     }
   const fail = role === 'quality' && !input.files['server/server.ts'].includes("'/health'")
   return {

@@ -6,5 +6,13 @@
   "data": "Keep code local except authorized GitHub operations. Keep issue and PR links, decisions and release history locally until project deletion. Expire redacted logs after 30 days. Leave GitHub history intact.",
   "constraints": "Use GitHub CLI and an explicit repository allowlist. Use a private sandbox for live tests. Propose local execution on existing hardware without paid services or a fixed deadline.",
   "design": "Persian-first bilingual Persian and English interfaces with a language switcher. Loom and Thread use Jalali dates and Persian digits in Persian, Gregorian dates and Latin digits in English, Tehran time in both. Future websites choose date, number and price conventions during discovery. Require RTL, mixed-direction text, ی/ک normalization, half-spaces, local fonts, Persian search, mobile accessibility, SEO and relevant Iranian contact fields. Target WCAG 2.2 AA.",
+  "locale": {
+    "calendar": "Jalali in Persian, Gregorian in English",
+    "timezone": "Asia/Tehran",
+    "digits": "Persian in Persian, Latin in English",
+    "pricing": "none",
+    "contacts": "none",
+    "visibility": "private"
+  },
   "excluded": "Proposed exclusions are public repositories, unattended publication, production hosting, automatic provider access to private code and destructive database rollback."
 }

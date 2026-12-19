@@ -1,4 +1,9 @@
 const paths = {
+  grid: 'M3 4h4v16H3zM10 4h4v11h-4zM17 4h4v14h-4z',
+  lines: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
+  chat: 'M3 4h18v13H9l-6 4z',
+  branch:
+    'M6 3v12M18 9c0 6-12 1-12 7M9 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z',
   loom: 'M3 10 10 3h5L3 15v-5Zm6 11H4L21 4v5Zm5 0 7-7v5l-2 2Z',
   thread: 'M12 2 22 8 12 14 2 8Z M2 12l10 6 10-6M2 16l10 6 10-6',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',

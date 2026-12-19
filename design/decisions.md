@@ -27,3 +27,15 @@ Use isolated local tests until a separate private sandbox is authorized.
 | D9 | Unrestricted shell automation or constrained local handoff | Allow local editor changes in isolated worktrees. Run reviewed checks inside disposable containers with no credentials. No automatic AI uploads. | Approved |
 | D10 | One approval for all writes or specific confirmations | Preview and confirm each remote write and local deployment. No permission to spend, publish or modify a repository is included in design approval. | Approved |
 | D14 | Inline translations or shared locale catalogs | Versioned local catalogs, browser Intl, a locally licensed Persian font and automated key parity. Keep identifiers, code and original user text unchanged. | Proposed |
+
+## Design exploration and sample revision
+
+Use visual-baseline-1 (0050ea0) as the comparison point for these apps. Preserve the Persian-first defaults, accessible contrast and local fonts. The artwork and palette are specific to these products. Future projects derive their own visual language.
+
+Three approaches to the same review task informed this proposal.
+
+- A chronological journal puts discussion and decisions first. It reads well on phones but hides the queue.
+- A dense table puts sorting and bulk scanning first. It helps triage but leaves little room for explanations.
+- A linked overview and inspector keeps the current item beside its context. It costs horizontal space, so on phones open one focused view and restore the prior position on return. Recommended for these two apps.
+
+For Loom use an interactive release timeline with evidence at each stop. For Thread use a board with compact issue cards, a list alternative and a focused detail pane. Show hierarchy through spacing, Persian typography and purposeful movement. Keep artwork away from dense working areas. No new external services, paid calls, production deployment or permission changes.

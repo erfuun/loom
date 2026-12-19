@@ -1,3 +1,4 @@
+import { archive, verifyCaptures, conceptSheet } from './visual.mjs'
 import {
   existsSync,
   mkdirSync,
@@ -58,6 +59,7 @@ export function project(
     })
     transition('discovery', {
       round: state.round + 1,
+      visualProof: null,
       approval: null,
       release: null,
       scope: null,
@@ -81,7 +83,10 @@ export function project(
       state.provider === 'fixture'
         ? { provider: 'fixture' }
         : {
-            provider: process.env['LOOM_PROVIDER_' + role.toUpperCase()] || state.provider,
+            provider:
+              role === 'visual'
+                ? 'handoff'
+                : process.env['LOOM_PROVIDER_' + role.toUpperCase()] || state.provider,
             model: process.env['LOOM_MODEL_' + role.toUpperCase()] || process.env.LOOM_MODEL || '',
           }
     const key =
@@ -148,6 +153,7 @@ export function project(
       const lead = await job('lead', { brief, ...reports, packages })
       if (lead.questions.length) return transition('questions', { pending: lead.questions })
       const scope = { brief, ...reports, packages, lead, checkedAt: new Date().toISOString() }
+      writeFileSync(join(root, 'concepts.txt'), conceptSheet(reports.experience))
       write(join(root, 'scope.json'), scope)
       return transition('review', { scope })
     }
@@ -192,10 +198,15 @@ export function project(
       else {
         event('verification', { attempt: state.attempt })
         try {
-          const proof = await build(root, state.files, scope)
-          const release = { ...proof, scope: state.approval.digest, source: digest(state.files) }
-          write(join(root, 'evidence.json'), { release, reviews, approval: state.approval })
-          return transition('ready', { release })
+          if (!state.visualProof) {
+            const proof = await build(root, state.files, scope)
+            const captures =
+              state.provider === 'fixture' && !proof.browser
+                ? []
+                : archive(root, proof.browser, state.round, state.attempt)
+            state.visualProof = { proof, captures, source: digest(state.files) }
+            save()
+          }
         } catch (e) {
           if (
             /ENOENT|Cannot connect to the Docker|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/.test(
@@ -204,6 +215,40 @@ export function project(
           )
             throw e
           state.failure = [e.message]
+        }
+        if (!state.failure) {
+          const { proof, captures, source } = state.visualProof
+          if (source !== digest(state.files)) throw Error('Candidate changed during visual review')
+          state.visualHistory ??= []
+          const history = state.visualHistory
+          const previous = history.at(-1)
+          if (state.provider !== 'fixture') {
+            verifyCaptures(captures)
+            if (previous) verifyCaptures(previous.captures)
+          }
+          const visual = await job('visual', {
+            design: scope.experience,
+            captures,
+            baseline: previous?.captures ?? 'No previous baseline',
+            previousFindings: previous?.visual.findings ?? [],
+            source,
+          })
+          history.push({ round: state.round, attempt: state.attempt, visual, captures, source })
+          state.visualProof = null
+          write(join(root, 'visual-history.json'), history)
+          const blockers = visual.findings.filter((f) => f.severity === 'blocking')
+          if (blockers.length)
+            state.failure = blockers.map((f) => [f.location, f.observation, f.fix].join(' · '))
+          else {
+            const release = { ...proof, scope: state.approval.digest, source }
+            write(join(root, 'evidence.json'), {
+              release,
+              reviews,
+              visualHistory: history,
+              approval: state.approval,
+            })
+            return transition('ready', { release })
+          }
         }
       }
       save()

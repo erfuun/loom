@@ -1,3 +1,4 @@
+import { verifyCaptures } from './visual.mjs'
 import { resolve, join } from 'node:path'
 import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
@@ -69,6 +70,20 @@ async function main() {
   const s = flow.state
   const release = s.release && digest(s.release).slice(0, 12)
   const docker = (...args) => command('docker', args)
+  if (
+    ['export', 'deploy'].includes(action) &&
+    s.stage === 'ready' &&
+    s.scope?.experience?.concepts
+  ) {
+    const review = s.visualHistory?.at(-1)
+    if (
+      !review ||
+      review.source !== s.release.source ||
+      review.visual.findings.some((f) => f.severity === 'blocking')
+    )
+      throw Error('Missing current visual review')
+    verifyCaptures(review.captures)
+  }
   switch (action) {
     case 'new': {
       const [provider, ...words] = args
@@ -191,6 +206,7 @@ async function main() {
   if (s.stage === 'review')
     console.log(
       JSON.stringify(s.scope, null, 2),
+      ...(s.scope.experience?.concepts ? [join(root, 'concepts.txt')] : []),
       fa ? '\nشناسهٔ بررسی' : '\nReview ID',
       digest(s.scope).slice(0, 12),
     )

@@ -13,6 +13,7 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
   try {
     const context = await browser.newContext({
       viewport: { width, height: 820 },
+      reducedMotion: 'reduce',
       serviceWorkers: 'block',
       acceptDownloads: false,
     })
@@ -82,6 +83,24 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
       return { path, otherFindings: result.violations.map((v) => v.id) }
     }
     const before = await capture('start')
+    await page.keyboard.press('Tab')
+    if (
+      !(await page.evaluate(() => {
+        const active = document.activeElement
+        if (!active || active === document.body || !active.matches(':focus-visible')) return false
+        const rect = active.getBoundingClientRect()
+        return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
+      }))
+    )
+      throw Error('No visible keyboard focus at ' + width)
+    if (
+      await page.evaluate(() =>
+        document
+          .getAnimations()
+          .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime > 500),
+      )
+    )
+      throw Error('Long animation with reduced motion at ' + width)
     for (const step of steps) {
       const target = page.locator(step.selector)
       if (step.action === 'click') await target.click()

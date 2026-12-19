@@ -2,13 +2,53 @@ import { icon } from './ui.js'
 import { init, language, t, bind, localized, digits, stamp, problem } from './locale.js'
 init()
 const $ = (id) => document.getElementById(id)
-localized($('today'), () =>
-  new Intl.DateTimeFormat(language === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : 'en-US', {
-    dateStyle: 'full',
-    timeZone: 'Asia/Tehran',
-  }).format(new Date()),
-)
-let filter = ''
+localized($('today'), () => {
+  const date = new Date()
+  const formatter = new Intl.DateTimeFormat(
+    language === 'fa' ? 'fa-IR-u-ca-persian-nu-arabext' : 'en-US',
+    { dateStyle: 'full', timeZone: 'Asia/Tehran' },
+  )
+  if (language === 'en') return formatter.format(date)
+  const parts = Object.fromEntries(formatter.formatToParts(date).map((p) => [p.type, p.value]))
+  return parts.weekday + '، ' + parts.day + ' ' + parts.month + ' ' + parts.year
+})
+let filter = '',
+  board,
+  limit = 100
+const statuses = ['Open', 'In progress', 'In review', 'Done']
+const titleOf = (r) =>
+  language === 'fa' && r.titleFa ? r.titleFa : r.id <= 4 ? t(r.title) : r.title
+function mode(active) {
+  board = active
+  document.body.classList.toggle('board', active)
+  $('grid').setAttribute('aria-pressed', String(active))
+  $('lines').setAttribute('aria-pressed', String(!active))
+  if (active) $('drawer').append($('detail'))
+  else document.querySelector('.columns').append($('detail'))
+}
+$('grid').onclick = () => {
+  mode(true)
+  refresh()
+}
+$('lines').onclick = () => {
+  mode(false)
+  refresh()
+}
+$('more').onclick = () => {
+  limit += 100
+  refresh()
+}
+$('return').onclick = () => $('drawer').close()
+$('drawer').onclose = () => {
+  ;(document.querySelector('.row.active') || $('grid')).focus()
+}
+$('locale').onclick = () => document.querySelector('header .switch').click()
+localized($('locale'), () => (language === 'fa' ? 'English' : 'فارسی'))
+function reset() {
+  filter = ''
+  limit = 100
+}
+
 function badge(text, cls) {
   const node = el('span', text)
   node.className = cls
@@ -78,8 +118,15 @@ function edit(title, fields, save) {
       await save(Object.fromEntries(new FormData(e.target)))
       $('dialog').close()
       await refresh()
+      if ($('drawer').open) $('detail').focus()
     } catch (err) {
       localized($('heading'), () => problem(err.message))
+      if (['STALE_VERSION', 'DENIED', 'LOGIN_REQUIRED'].includes(err.message)) {
+        $('dialog').onclose = () => {
+          $('dialog').onclose = null
+          refresh()
+        }
+      }
     } finally {
       b.disabled = false
     }
@@ -95,7 +142,7 @@ $('add').onclick = () =>
   edit('New issue', [['title', ''], ...attrs({})], async (b) => {
     selected = (await api('issues', 'POST', b)).id
     $('q').value = ''
-    filter = ''
+    reset()
   })
 $('save').onclick = () =>
   edit(
@@ -108,21 +155,46 @@ $('save').onclick = () =>
   )
 async function refresh() {
   const n = ++seq
-  const data = await api('issues?q=' + encodeURIComponent($('q').value))
+  const url =
+    'issues?q=' + encodeURIComponent($('q').value) + '&status=' + encodeURIComponent(filter)
+  const data = await api(url)
   if (n !== seq) return
-  const rows = data.rows.filter((r) => !filter || r.status === filter)
+  if (board === undefined) mode(data.sample)
+  const total = Object.values(data.counts).reduce((sum, v) => sum + v, 0)
+  const matches = filter ? data.counts[filter] || 0 : total
+  const rows = data.rows
+  for (let offset = 100; offset < Math.min(limit, matches); offset += 100) {
+    const page = await api(url + '&offset=' + offset)
+    if (n !== seq) return
+    rows.push(...page.rows)
+  }
+  const views = data.enabled ? await api('views') : []
+  if (n !== seq) return
+  $('more').hidden = matches <= rows.length
+  const done = data.counts.Done || 0
+  const meter = el('progress')
+  meter.max = total || 1
+  meter.value = done
+  bind(meter, (node) => node.setAttribute('aria-label', t('Completed')))
+  $('progress').replaceChildren(
+    meter,
+    badge(() => '⁦' + digits(done) + ' / ' + digits(total) + '⁩ ' + t('Completed'), ''),
+  )
+  if (data.sample) $('progress').append(badge('Sample workspace', 'demo'))
   $('avatar').dataset.name = data.user
   $('avatar').textContent = data.user[0]
   $('members').hidden = data.user !== 'Ada'
+  for (const option of $('user').options) option.disabled = !data.members.includes(option.value)
   $('filters').replaceChildren()
   for (const key of ['', 'Open', 'In progress', 'In review', 'Done']) {
     const b = button('', async () => {
+      limit = 100
       filter = key
       await refresh()
       $('filters').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
     })
     b.setAttribute('aria-pressed', String(filter === key))
-    const count = data.rows.filter((r) => !key || r.status === key).length
+    const count = key ? data.counts[key] || 0 : total
     b.append(
       el('span', key || 'All issues'),
       badge(() => digits(count), 'num'),
@@ -136,8 +208,12 @@ async function refresh() {
   $('detail').replaceChildren()
   $('team').replaceChildren()
   $('save').hidden = !data.enabled
+  $('save').disabled = Boolean(filter && $('q').value)
+  bind($('save'), (b) => {
+    b.title = b.disabled ? t('Save a search or status separately.') : t('Save view')
+  })
   if (data.enabled)
-    for (const view of await api('views')) {
+    for (const view of views) {
       if (n !== seq) return
       const remove = button('×', async () => {
         await api('views', 'DELETE', { name: view.name })
@@ -148,7 +224,7 @@ async function refresh() {
         button(
           () => view.name,
           () => {
-            filter = ''
+            reset()
             $('q').value = view.filter
             refresh()
           },
@@ -170,10 +246,27 @@ async function refresh() {
       )
     }
   if (!rows.some((r) => r.id === selected)) selected = rows[0]?.id
+  const columns = new Map()
+  if (board)
+    for (const [i, key] of statuses.entries()) {
+      if (filter && key !== filter) continue
+      const col = el('section')
+      col.className = 'lane tone' + i
+      const heading = el('h3')
+      heading.append(
+        el('span', key),
+        badge(() => digits(data.counts[key] || 0), 'num'),
+      )
+      col.append(heading)
+      if (!data.counts[key]) col.append(el('small', 'No issues here'))
+      $('list').append(col)
+      columns.set(key, col)
+    }
   for (const r of rows) {
     const row = button('', async () => {
       selected = r.id
       await refresh()
+      if (board && !$('drawer').open) $('drawer').showModal()
       $('detail').focus()
     })
     row.className = 'row' + (selected === r.id ? ' active' : '')
@@ -183,10 +276,10 @@ async function refresh() {
     meta.append(
       badge(() => '⁦#' + digits(r.id) + '⁩', 'id'),
       status(r),
-      badge(() => (r.id <= 4 ? t(r.label) : r.label), 'tag'),
+      badge(() => (r.id <= 4 || r.titleFa ? t(r.label) : r.label), 'tag'),
     )
     copy.append(
-      el('strong', () => (r.id <= 4 ? t(r.title) : r.title)),
+      el('strong', () => titleOf(r)),
       meta,
     )
     const priority = badge('', 'priority ' + r.priority)
@@ -196,9 +289,25 @@ async function refresh() {
       n.setAttribute('aria-label', n.title)
     })
     row.append(copy, priority, avatar(r.assignee))
-    $('list').append(row)
+    if (board) {
+      const top = badge('', 'cardTop')
+      const foot = badge('', 'foot')
+      const conversation = badge(() => digits(r.activity), '')
+      top.append(meta.firstChild, meta.lastChild)
+      foot.append(
+        avatar(r.assignee),
+        badge(() => r.assignee, ''),
+        icon('chat'),
+        conversation,
+        priority,
+      )
+      row.replaceChildren(top, copy.firstChild, foot)
+      if (r.titleFa && [36, 35, 31, 28].includes(r.id)) row.prepend(badge('', 'preview art' + r.id))
+    }
+    ;(columns.get(r.status) || $('list')).append(row)
   }
   if (!selected) {
+    if ($('drawer').open) $('drawer').close()
     localized($('message'), 'No matching issues.')
     return
   }
@@ -211,7 +320,7 @@ async function refresh() {
   line.append(el('strong', () => t('Issue details') + '  ⁦#' + digits(r.id) + '⁩'))
   d.append(
     line,
-    el('h2', () => (r.id <= 4 ? t(r.title) : r.title)),
+    el('h2', () => titleOf(r)),
   )
   if ([r.assignee, 'Ada'].includes(data.user))
     line.append(
@@ -234,7 +343,7 @@ async function refresh() {
     ['Status', status(r), 'outcome'],
     ['Priority', badge(r.priority, r.priority), 'priority'],
     ['Assignee', badge(() => r.assignee, ''), 'person'],
-    ['Label', badge(() => (r.id <= 4 ? t(r.label) : r.label), 'tag'), 'tag'],
+    ['Label', badge(() => (r.id <= 4 || r.titleFa ? t(r.label) : r.label), 'tag'), 'tag'],
   ]) {
     const property = el('div')
     property.append(icon(key), el('small', name), value)
@@ -254,7 +363,9 @@ async function refresh() {
               .split(' · ')
               .map((x, i) => (i === 0 || i === 3 ? t(x) : x))
               .join(' · ')
-          : h.note,
+          : language === 'fa' && h.noteFa
+            ? h.noteFa
+            : h.note,
     )
     block.append(
       el('small', () => h.actor + ' · ' + stamp(h.at)),
@@ -285,12 +396,13 @@ async function refresh() {
   d.append(form)
 }
 $('q').oninput = () => {
-  filter = ''
+  reset()
   return refresh()
 }
 $('user').onchange = async () => {
   await api('session', 'POST', { name: $('user').value })
   selected = null
+  limit = 100
   await refresh()
 }
 try {

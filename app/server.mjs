@@ -5,6 +5,24 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+// Recorded checks are illustrative only. Keep them separate from live workspace events.
+function rehearsal() {
+  const file = new URL('../test-results/rehearsal/checks.json', import.meta.url)
+  try {
+    const runs = JSON.parse(readFileSync(file, 'utf8'))
+    if (
+      runs.length !== 3 ||
+      !runs.every((run) => /^[a-f0-9]{40}$/.test(run.head) && Array.isArray(run.checks))
+    )
+      return []
+    return runs.map(({ head, checks }) => ({
+      head,
+      checks: checks.map(({ name, ok, reason, ms }) => ({ name, ok, reason, ms })),
+    }))
+  } catch {
+    return []
+  }
+}
 export function consoleServer(root, config) {
   mkdirSync(root, { recursive: true })
   const lock = resolve(root, 'console.lock')
@@ -71,7 +89,11 @@ export function consoleServer(root, config) {
       const change = p.match(/^\/api\/changes\/(\d+-\d+)(?:\/(\w+))?$/)
       if (change) {
         const [, id, action] = change
-        if (get && !action) return w.detail(id)
+        if (get && !action) {
+          const change = await w.detail(id)
+          if (id === '0-42') change.rehearsal = rehearsal()
+          return change
+        }
         if (get && action === 'events') {
           w.get(id)
           return w.store.events(id)

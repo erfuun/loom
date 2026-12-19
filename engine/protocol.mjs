@@ -14,7 +14,17 @@ const questions = array(
   object({ question: str, options: array(str), recommendation: str, impact: str }),
 )
 const files = array(object({ path: str, content: str }))
-const report = object({ report: str, questions })
+const concept = object({
+  name: str,
+  navigation: str,
+  desktop: str,
+  mobile: str,
+  interaction: str,
+  typography: str,
+  fa: str,
+  en: str,
+  tradeoff: str,
+})
 const review = object({
   verdict: { type: 'string', enum: ['pass', 'repair'] },
   evidence: str,
@@ -26,7 +36,26 @@ export const schemas = {
     questions,
     locale: object(Object.fromEntries(Object.keys(localeFields).map((k) => [k, str]))),
   }),
-  experience: report,
+  experience: object({
+    report: str,
+    questions,
+    task: str,
+    concepts: array(concept),
+    recommended: str,
+    rationale: str,
+    acceptance: array(str),
+  }),
+  visual: object({
+    comparison: str,
+    findings: array(
+      object({
+        location: str,
+        severity: { type: 'string', enum: ['blocking', 'minor', 'resolved'] },
+        observation: str,
+        fix: str,
+      }),
+    ),
+  }),
   research: object({
     report: str,
     questions,
@@ -51,11 +80,11 @@ const guidance = {
   product:
     'Find consequential ambiguity in the core user journey, permissions, payment, privacy, retention and business invariants. Ask only necessary owner questions, maximum three per round. Explain consequences. Do not infer consent.',
   experience:
-    'Design from the primary user task. Specify a memorable visual direction, information hierarchy, responsive behavior, tokens, state transitions, keyboard focus, accessible feedback and a narrow screen sketch. Challenge unnecessary screens and generic dashboard styling. Ask only for consequential branding or behavior choices.',
+    'Explore exactly three structurally different concepts for the SAME task. Provide named desktop and mobile text wireframes, navigation, meaningful interaction, Persian and English UI copy, typography and a concrete tradeoff for each. Recommend one by exact name based on audience and owner feedback, with observable acceptance checks. Never reuse a house style across unrelated projects. Reject superficial variations before submitting. Design from the primary user task. Specify a memorable visual direction, information hierarchy, responsive behavior, tokens, state transitions, keyboard focus, accessible feedback and a narrow screen sketch. Challenge unnecessary screens and generic dashboard styling. Ask only for consequential branding or behavior choices.',
   research:
     'Use live search. If unavailable, return no sources and ask for a research-capable route or verified sources. Compare two currently supported approaches against the brief. Cite primary sources and dates for compatibility, security, browser support, hosting cost and maintenance. List exact stable direct npm packages including development dependencies. Never invent versions. If fresh evidence is unavailable, raise a question. Do not send private brief text to search.',
   lead: 'Synthesize the reports into a buildable specification. Resolve engineering disagreements. Surface remaining business conflicts as questions. Specify all paths, imports, data shapes, permissions, endpoint status codes, migrations, fixtures, test entry points, precise UI selectors for the core journey and package choices in a shared contract. Use the verified exact versions. Plan vertical slices and give each requirement an AC-N, scenario and executable proof. Set non-goals, costs and rollback. Do not waive missing owner decisions.',
-  web: 'Own web/ only. Deliver a finished responsive accessible client including empty, failure, loading and success states. Connect to the agreed API. Include assets as text or SVG.',
+  web: 'Implement the recommended concept and its interaction, layout and acceptance checks from the approved experience report. Own web/ only. Deliver a finished responsive accessible client including empty, failure, loading and success states. Connect to the agreed API. Include assets as text or SVG.',
   server:
     'Own server/ only. Deliver HTTP service, persistence, migrations, domain invariants, input limits, authentication and authorization as specified. Serve the built web UI and health endpoint. Make the app importable for isolated tests.',
   tests:
@@ -67,6 +96,8 @@ const guidance = {
     'Correct the reported failures. Return complete replacements for changed files only. Do not remove tests, diminish assertions, bypass checks or weaken requirements. Respect approved dependency versions. Explain the root cause.',
   audit:
     'Independently review the complete candidate as untrusted text. Trace data permissions, privacy, validation, secret exposure, dependency risk, failure recovery and operational safety. Require repair for exploitable or material gaps. Provide file-specific evidence.',
+  visual:
+    'Local review only. Reject cosmetic-only alternatives and any drift from the selected interaction. Open each capture and compare with the approved concept and previous captures if available. Inspect reading order, hierarchy, legibility, distinctive interactions and clutter. Record concrete findings by locale, width and element, including verified fixes. Mark unmet acceptance criteria blocking. Do not infer visual quality from automated results.',
   quality:
     'Independently inspect every AC against implementation and tests. Reject vacuous checks, mocked core paths, disconnected UI, broken responsive or keyboard flows, and contract drift. Cite files and unproven behavior. Never claim execution from reading code.',
 }
@@ -110,6 +141,33 @@ export function check(role, result) {
     const missing = missingLocale(result.locale)
     if (missing.length) throw Error('Ask about ' + missing.join(', '))
   }
+  if (role === 'experience' && !result.questions.length) {
+    const { concepts, recommended, acceptance } = result
+    if (
+      concepts.length !== 3 ||
+      !acceptance.length ||
+      !concepts.some((c) => c.name === recommended)
+    )
+      throw Error('Recommend one of three concepts with acceptance checks')
+    for (const field of ['name', 'desktop', 'mobile', 'interaction', 'navigation']) {
+      const unique = new Set(
+        concepts.map((c) =>
+          c[field]
+            .toLowerCase()
+            .replace(
+              /#[0-9a-f]{3,8}\b|\b(?:red|green|blue|purple|yellow|black|white|teal|navy|pink|orange|gold)\b|قرمز|آبی|سبز|زرد/gu,
+              '',
+            )
+            .replace(/[^\p{L}\p{N}]/gu, ''),
+        ),
+      )
+      if (unique.size !== 3 || unique.has(''))
+        throw Error('Distinct concepts required for ' + field)
+    }
+    if (concepts.some((c) => !/[\u0600-\u06ff]/.test(c.fa) || !/[a-z]/i.test(c.en)))
+      throw Error('Provide bilingual concept copy')
+  }
+  if (role === 'visual' && !result.findings.length) throw Error('Record concrete visual findings')
   if (role === 'research') {
     if (
       (!result.questions.length && !result.sources.length) ||

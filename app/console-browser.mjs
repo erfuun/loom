@@ -18,8 +18,11 @@ const executablePath =
 const browser = await chromium.launch({ executablePath })
 mkdirSync('test-results', { recursive: true })
 try {
-  for (const width of [375, 1440]) {
-    const ctx = await browser.newContext({ viewport: { width, height: 900 } })
+  for (const width of [375, 768, 1440]) {
+    const ctx = await browser.newContext({
+      viewport: { width, height: 900 },
+      reducedMotion: 'reduce',
+    })
     const page = await ctx.newPage()
     page.setDefaultTimeout(6000)
     page.on('pageerror', (e) => console.log(e.message))
@@ -34,6 +37,21 @@ try {
     const draft = 'رفع خطای API در PR #42'
     await page.locator('textarea[name=outcome]').fill(draft)
     await page.getByText('پیش‌نویس در این زبانه ذخیره شد').waitFor()
+    const writes = []
+    page.on('request', (r) => {
+      if (r.method() !== 'GET') writes.push(r.url())
+    })
+    await page.locator('.steps button').nth(2).press('Enter')
+    await page.getByText('یک شاخهٔ کاری بسازید و آزمون‌ها را اجرا کنید.').waitFor()
+    if (await page.locator('.hasReplay').count()) {
+      await page.locator('.comparison td.bad').first().waitFor()
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.screenshot({ path: 'test-results/checks-fa-' + width + '.png' })
+    }
+    await page.locator('.steps button').first().click()
+    await page.locator('#stage-evidence .event').first().waitFor()
+    await page.locator('#stage-evidence button').click()
+    assert.deepEqual(writes, [])
     await page.locator('header .switch').click()
     assert.equal(await page.locator('textarea[name=outcome]').inputValue(), draft)
     await page.getByRole('heading', { name: 'Scope review' }).waitFor()
@@ -41,6 +59,10 @@ try {
     await page.locator('html[lang=en][dir=ltr]').waitFor()
     if (width === 375) await page.getByRole('button', { name: /Save my Needs/ }).click()
     assert.equal(await page.locator('textarea[name=outcome]').inputValue(), draft)
+    assert.equal(
+      await page.locator('textarea[name=exclusions]').inputValue(),
+      'Sharing filters with other users.',
+    )
     await page.screenshot({ path: 'test-results/console-' + width + '.png' })
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     const audit = await new AxeBuilder({ page })
