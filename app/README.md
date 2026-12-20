@@ -14,7 +14,9 @@ Use a trusted local machine. There is no public multi-user server login.
 The AI projects tab shares state with the root Loom CLI. Use the root
 `npm run workspace` command to start the dashboard. The controller now
 imports the engine and needs the root dependencies. Select a project to
-read the next action and run history. Use Linked issue to connect an existing
+read the next action, proposed design directions (with monospace desktop
+and mobile wireframes and localized interface copy), rendered Markdown
+scope documents, and run history. Use Linked issue to connect an existing
 change. Open Linked AI projects from the change to return to that project.
 The issue's checks and approvals remain independent.
 
