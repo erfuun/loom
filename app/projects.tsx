@@ -1,5 +1,6 @@
 import { useState, useEffect, useSyncExternalStore, useRef, type FormEvent } from 'react'
 import type { ProjectDetail, ProjectList } from '../engine/dashboard.ts'
+import { Markdown } from './markdown.tsx'
 import { language, digits, stamp } from './reference/public/locale.ts'
 const l = (fa: string, en: string) => (language === 'fa' ? fa : en)
 const label = (k: string) =>
@@ -354,12 +355,22 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                 <section>
                   <h2>{l('مسیرهای طراحی', 'Design directions')}</h2>
                   {p.scope.experience?.concepts?.map((c) => (
-                    <details key={c.name}>
-                      <summary>
-                        {c.name === p.scope?.experience.recommended ? '★ ' : ''}
-                        {c.name} · {c[language]}
+                    <details key={c.name} className="aiConceptCard">
+                      <summary className="aiConceptSummary">
+                        <bdi>{c.name}</bdi>
+                        {c.name === p.scope?.experience.recommended && (
+                          <span className="aiRecommended">★ {l('پیشنهادی', 'Recommended')}</span>
+                        )}
                       </summary>
-                      <dl>
+                      <dl className="aiConcept">
+                        {c[language] && (
+                          <div>
+                            <dt>{l('متن رابط', 'Interface copy')}</dt>
+                            <dd className="aiCopy" dir="auto">
+                              {c[language]}
+                            </dd>
+                          </div>
+                        )}
                         {Object.entries({
                           navigation: l('پیمایش', 'Navigation'),
                           desktop: l('رایانه', 'Desktop'),
@@ -367,16 +378,29 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                           interaction: l('تعامل', 'Interaction'),
                           typography: l('تایپوگرافی', 'Typography'),
                           tradeoff: l('محدودیت', 'Tradeoff'),
-                        }).map(([k, name]) => (
-                          <div key={k}>
-                            <dt>{name}</dt>
-                            <dd dir="auto">{c[k]}</dd>
-                          </div>
-                        ))}
+                        }).map(([k, name]) => {
+                          const value = c[k]
+                          if (!value) return null
+                          const wireframe = k === 'desktop' || k === 'mobile'
+                          return (
+                            <div key={k} className={wireframe ? 'aiConceptWide' : undefined}>
+                              <dt>{name}</dt>
+                              <dd dir={wireframe ? 'ltr' : 'auto'}>
+                                {wireframe ? (
+                                  <pre className="aiWireframe" dir="ltr">
+                                    <code>{value}</code>
+                                  </pre>
+                                ) : (
+                                  <Markdown text={value} />
+                                )}
+                              </dd>
+                            </div>
+                          )
+                        })}
                       </dl>
                     </details>
                   ))}
-                  <p dir="auto">{p.scope.experience?.rationale}</p>
+                  <Markdown text={p.scope.experience?.rationale} />
                   {p.design &&
                     Object.entries({
                       spec: l('مشخصات', 'Specification'),
@@ -386,9 +410,7 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                     }).map(([key, name]) => (
                       <details key={key}>
                         <summary>{name}</summary>
-                        <p className="aiProse" dir="auto">
-                          {p.design?.[key as keyof typeof p.design]}
-                        </p>
+                        <Markdown text={p.design?.[key as keyof typeof p.design]} />
                       </details>
                     ))}
                   <details id="aiScope">

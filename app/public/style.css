@@ -769,22 +769,165 @@ pre {
   }
 }
 
-#aiProjects .aiProse {
-  white-space: pre-wrap;
-  line-height: 1.9;
-  margin-top: 12px;
+#aiProjects .aiMarkdown {
+  line-height: 1.75;
+  margin-top: 10px;
+}
+#aiProjects .aiMarkdown > :first-child {
+  margin-top: 0;
+}
+#aiProjects .aiMarkdown > :last-child {
+  margin-bottom: 0;
+}
+#aiProjects .aiMarkdown h3,
+#aiProjects .aiMarkdown h4,
+#aiProjects .aiMarkdown h5,
+#aiProjects .aiMarkdown h6 {
+  margin-block: 16px 8px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+#aiProjects .aiMarkdown h3 {
+  font-size: 1.08rem;
+}
+#aiProjects .aiMarkdown h4 {
+  font-size: 0.98rem;
+}
+#aiProjects .aiMarkdown p {
+  margin-block: 8px;
+}
+#aiProjects .aiMarkdown ul,
+#aiProjects .aiMarkdown ol {
+  margin-block: 8px 12px;
+  padding-inline-start: 1.4em;
+}
+#aiProjects .aiMarkdown ul {
+  list-style: disc;
+}
+#aiProjects .aiMarkdown ol {
+  list-style: decimal;
+}
+#aiProjects .aiMarkdown li {
+  border-inline-start: none;
+  padding: 2px 0;
+}
+#aiProjects .aiMarkdown li > ul,
+#aiProjects .aiMarkdown li > ol {
+  margin-block: 4px;
+}
+#aiProjects .aiMarkdown .aiInlineCode {
+  display: inline;
+  padding: 1px 6px;
+  font-size: 0.86em;
+  border-radius: 5px;
+  background: #e6eeeb;
+}
+#aiProjects .aiMarkdown .aiCodeBlock {
+  display: block;
+  padding: 12px 14px;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  background: #f6f9f9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-block: 10px;
+}
+#aiProjects .aiCodeBlock code,
+#aiProjects .aiWireframe code {
+  display: inline;
+  padding: 0;
+  background: none;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+#aiProjects .aiMarkdown blockquote {
+  margin: 10px 0;
+  padding: 8px 14px;
+  border-inline-start: 3px solid var(--green);
+  background: var(--wash);
+  border-radius: 6px;
+}
+#aiProjects .aiMarkdown hr {
+  margin: 14px 0;
+}
+#aiProjects .aiMarkdown .aiTableWrap {
+  overflow-x: auto;
+  margin-block: 10px;
+}
+#aiProjects .aiMarkdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+#aiProjects .aiMarkdown th,
+#aiProjects .aiMarkdown td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+#aiProjects .aiMarkdown th {
+  background: var(--wash);
+}
+#aiProjects .aiConceptSummary {
+  cursor: pointer;
+}
+#aiProjects .aiRecommended {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 9px;
+  border-radius: 14px;
+  background: var(--wash);
+  color: #00544c;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 #aiProjects dl > div {
   display: grid;
-  grid-template-columns: minmax(90px, 25%) 1fr;
+  grid-template-columns: minmax(90px, 22%) minmax(0, 1fr);
   gap: 14px;
   margin-block: 12px;
 }
+#aiProjects dl > div.aiConceptWide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
 #aiProjects dd {
   margin: 0;
+  min-width: 0;
+}
+#aiProjects dd .aiMarkdown {
+  margin-top: 0;
+}
+#aiProjects dd.aiCopy {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+#aiProjects .aiWireframe {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 12px 14px;
+  margin: 0;
+  background: #f6f9f9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
 }
 #aiProjects dt {
   color: var(--muted);
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  #aiProjects dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
 }
 .aiPrompt {
   border-inline-start: 3px solid var(--green);
