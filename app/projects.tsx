@@ -45,6 +45,13 @@ const label = (k: string) =>
       stopped: l('متوقف شد', 'Stopped'),
     }) as Record<string, string>
   )[k] ?? k
+function splitRepair(text: string): { title?: string; body: string } {
+  const idx = text.indexOf(': ')
+  if (idx > 0 && idx <= 140 && !text.slice(0, idx).includes('\n')) {
+    return { title: text.slice(0, idx).trim(), body: text.slice(idx + 2).trim() }
+  }
+  return { body: text }
+}
 const roleStateLabel = (state: RoleState) =>
   state === 'done'
     ? l('انجام شد', 'Done')
@@ -492,11 +499,36 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
           </div>
           <div className="aiGrid">
             <div>
-              {p.failure?.map((f, i) => (
-                <p className="bad" key={String(i) + f}>
-                  {f}
-                </p>
-              ))}
+              {p.failure && p.failure.length > 0 && (
+                <section className="aiRepairs" aria-label={l('موارد اصلاح', 'Repair items')}>
+                  <div className="aiLine">
+                    <h2>{l('موارد اصلاح', 'Repair items')}</h2>
+                    <span className="aiRepairCount">{digits(p.failure.length)}</span>
+                  </div>
+                  <ol className="aiRepairList">
+                    {p.failure.map((f, i) => {
+                      const { title, body } = splitRepair(f)
+                      return (
+                        <li className="aiRepairItem" key={String(i) + f}>
+                          <span className="aiRepairIndex" aria-hidden="true">
+                            {digits(i + 1)}
+                          </span>
+                          <div className="aiRepairContent">
+                            {title && (
+                              <strong className="aiRepairTitle" dir="auto">
+                                {title}
+                              </strong>
+                            )}
+                            <p className="aiRepairBody" dir="auto">
+                              {body}
+                            </p>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </section>
+              )}
               {p.stage === 'questions' && (
                 <section>
                   <h2>{label('questions')}</h2>
@@ -901,6 +933,20 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                           {event.provider && label(event.provider)} {stamp(event.at)}
                         </small>
                         {event.detail && <p dir="auto">{event.detail}</p>}
+                        {event.items && event.items.length > 0 && (
+                          <details className="aiEventItems">
+                            <summary>
+                              {digits(event.items.length)} {l('مورد', 'issues')}
+                            </summary>
+                            <ul>
+                              {event.items.map((item, idx) => (
+                                <li key={String(idx) + item} dir="auto">
+                                  {splitRepair(item).title ?? item}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                       </li>
                     ))}
                 </ol>

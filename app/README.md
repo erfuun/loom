@@ -18,7 +18,8 @@ read the next action, proposed design directions (with sandboxed visual
 mockups in desktop and mobile frames, a raw wireframe toggle, and
 localized interface copy), rendered Markdown scope documents, live
 workflow role statuses (done, running, failed, interrupted, or pending in
-pipeline order), and run history. Use Linked issue to connect an existing
+pipeline order), full structured repair items (redacted without 500-char
+truncation), and run history (with collapsible repair issue lists). Use Linked issue to connect an existing
 change. Open Linked AI projects from the change to return to that project.
 The issue's checks and approvals remain independent.
 
