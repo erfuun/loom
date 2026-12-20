@@ -17,6 +17,8 @@ import { clients } from './worker.ts'
 
 const valid = /^[a-z][a-z0-9-]{0,47}$/
 const taskKey = /^[a-z]+-[a-f0-9]{16}$/
+const rootCapture =
+  /^(?:chromium|firefox|webkit)-(?:fa|en)-(?:375|768|1440)-AC-\d+(?:-[a-z0-9-]+)?\.png$/
 const text = z.string().trim().min(1)
 function requireValue(ok: unknown, code = 'INVALID', status = 409): asserts ok {
   if (!ok) throw Object.assign(Error(code), { status })
@@ -221,7 +223,28 @@ export function dashboard(
           steps: submissions?.map(({ step, attempts, write }) => ({ step, attempts, write })),
         }),
       ),
-      captures: s.visualHistory?.at(-1)?.captures.map((c) => c.key) ?? [],
+      captures:
+        s.visualHistory?.at(-1)?.captures.map((c) => c.key) ??
+        readdirSync(dir)
+          .filter((name) => rootCapture.test(name))
+          .sort(),
+      reviews:
+        s.reviews && typeof s.reviews === 'object'
+          ? Object.fromEntries(
+              Object.entries(s.reviews as Record<string, Record<string, unknown>>).map(
+                ([role, r]) => [
+                  role,
+                  {
+                    verdict: typeof r?.verdict === 'string' ? r.verdict : '',
+                    evidence: typeof r?.evidence === 'string' ? safe(r.evidence, 4000) : '',
+                    issues: Array.isArray(r?.issues)
+                      ? r.issues.map((item) => safe(String(item), 4000))
+                      : [],
+                  },
+                ],
+              ),
+            )
+          : undefined,
     }
   }
   function task(id: string, key: string) {
@@ -232,10 +255,15 @@ export function dashboard(
   function image(id: string, key: string) {
     const { dir, s } = open(id)
     const c = s.visualHistory?.at(-1)?.captures.find((c) => c.key === key)
-    requireValue(c, 'NOT_FOUND', 404)
-    const bytes = readFileSync(local(local(dir, 'visual'), c.path))
-    requireValue(digest(bytes.toString('base64')) === c.hash, 'CHANGED_CAPTURE')
-    return bytes
+    if (c) {
+      const bytes = readFileSync(local(local(dir, 'visual'), c.path))
+      requireValue(digest(bytes.toString('base64')) === c.hash, 'CHANGED_CAPTURE')
+      return bytes
+    }
+    requireValue(rootCapture.test(key), 'NOT_FOUND', 404)
+    const path = local(dir, key)
+    requireValue(existsSync(path), 'NOT_FOUND', 404)
+    return readFileSync(path)
   }
   function create(id: string, body: Record<string, unknown>) {
     const dir = directory(id)

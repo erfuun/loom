@@ -47,7 +47,9 @@ overlapping reservations.” Use synthetic data.
    for another handoff. Refresh or reopen the project after a restart.
    Resuming reuses completed jobs. If a provider was interrupted, check
    its own usage before authorizing another call.
-4. Inspect checks, per-case retries and archived screenshots. Export writes
+4. Inspect reviews (`quality` / `audit`), checks, per-case retries and archived
+   screenshots (partial captures and review verdicts remain visible even when a
+   run stops at `blocked`). Export writes
    to a new export-RELEASE directory inside the project. Local deployment
    requires Docker, a verified release and a free port. Stop or roll back
    from Local delivery. Provide an operator and incident reason for rollback.
