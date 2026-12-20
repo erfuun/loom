@@ -57,7 +57,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,14 +83,16 @@ jobs:
       - run: .github/loom/node_modules/.bin/playwright install --with-deps chromium firefox webkit
       - run: |
           for engine in chromium firefox webkit; do
-          for task in $(node -p 'require("./tests/journey.json").map(j=>j.id).join(" ")'); do
+          tasks=$(node --input-type=module -e 'import {plan,variants} from "./.github/loom/policy.ts"; import tasks from "./tests/journey.json" with { type:"json" }; for(const t of plan(tasks))for(const v of variants(t))console.log(t.id+":"+v.suffix)')
+          test -n "$tasks"
+          for task in $tasks; do
           for language in fa en; do
             for width in 375 768 1440; do
               id=$(docker run -d --cap-drop=ALL -p 127.0.0.1::3000 candidate)
               trap 'docker rm -f "$id"' EXIT
               url=http://$(docker port "$id" 3000/tcp)
               curl --retry 12 --retry-connrefused --retry-delay 1 -fsS "$url/health"
-              node .github/loom/browser.ts "$url" "$width" "$language" ${visibility} "$engine" "$task"
+              node .github/loom/browser.ts "$url" "$width" "$language" ${visibility} "$engine" "\${task%:*}" "\${task#*:}"
               docker rm -f "$id"
               trap - EXIT
             done
@@ -243,7 +245,7 @@ export async function verify(root: string, files: Record<string, string>, scope:
   const journeys = plan(scope.lead.journeys)
   const browser = []
   let health: string | undefined
-  for (const { engine, lang, width, test } of matrix(journeys)) {
+  for (const { engine, lang, width, test, suffix } of matrix(journeys)) {
     const id = await command('docker', [
       'run',
       '-d',
@@ -265,6 +267,7 @@ export async function verify(root: string, files: Record<string, string>, scope:
           lang,
           scope.product.locale.visibility,
           engine,
+          suffix,
         ),
       )
     } finally {

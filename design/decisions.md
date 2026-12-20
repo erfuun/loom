@@ -61,3 +61,13 @@ and limitations separately. A pass does not prove subjective satisfaction.
 The original scope owner, independent merge reviewer and external action
 permissions remain unchanged. Do not send screenshots, source or traces to
 external providers. Reuse local hardware and synthetic data.
+
+## Conditional and parallel journeys
+
+Use a bounded, declarative workflow in the generated journey contract. Conditions
+compare independently read record fields with reviewed values. Parallel paths
+share the selected order and session, own separate writes and meet at a join
+that requires every path to succeed. Keep existing sequential journeys valid.
+Exclude arbitrary scripts, loops, distributed scheduling and live fulfillment.
+Use synthetic warehouse orders with no customer information, payments or
+shipping integrations. Existing language, privacy and approval rules apply.

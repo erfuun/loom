@@ -30,5 +30,7 @@ const results = await Promise.allSettled([
   verify('rehearsal'),
   verify('e2e', '--prefix', 'app'),
   verify('showcase'),
+  verify('warehouse'),
+  verify('warehouse:mutations'),
 ])
 for (const result of results) if (result.status === 'rejected') throw result.reason

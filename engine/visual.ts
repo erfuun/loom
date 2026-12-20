@@ -15,7 +15,11 @@ export function archive(root: string, browser: Shot[], round: number, attempt: n
   if (!browser?.length) throw Error('Missing visual evidence')
   for (const shot of browser) {
     const { key, width } = shot
-    if (!/^(chromium|firefox|webkit)-(fa|en)-(375|768|1440)-AC-[1-9]\d*$/.test(key))
+    if (
+      !/^(chromium|firefox|webkit)-(fa|en)-(375|768|1440)-AC-[1-9]\d*(?:-[a-z][a-z0-9-]{0,31}-[01])?$/.test(
+        key,
+      )
+    )
       throw Error('Invalid screenshot name')
     for (const submission of shot.submissions)
       for (const part of ['before', 'after'] as const) {

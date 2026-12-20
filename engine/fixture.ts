@@ -13,6 +13,7 @@ export const fixture = async (role: string, input: unknown) => {
   const journeys = [
     {
       id: 'AC-1',
+      routes: [],
       actor: 'student',
       initial: 'free tomorrow',
       read: '/api/slots',

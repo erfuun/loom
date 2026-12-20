@@ -37,7 +37,50 @@ const scenario = z.strictObject({
 const next = scenario
   .omit({ id: true, actor: true, initial: true })
   .extend({ selection: z.enum(['same', 'choose']) })
-const journey = scenario.extend({ subsequent: z.array(next).default([]) })
+
+const branch = z.strictObject({
+  name: text.regex(/^[a-z][a-z0-9-]{0,31}$/),
+  field: text,
+  equals: text,
+  prepare: scenario.shape.prepare,
+  parallel: z.array(next).max(2),
+  finish: z.array(next).min(1),
+})
+const journey = scenario.extend({
+  subsequent: z.array(next).default([]),
+  routes: z.array(branch).max(12).default([]),
+})
+export function variants(task: Journey) {
+  if (!task.routes.length) return [{ suffix: '', task, route: undefined, parallel: [] }]
+  return task.routes.flatMap((route) =>
+    (route.parallel.length ? [0, 1] : [0]).map((first) => {
+      const parallel = first ? [...route.parallel].reverse() : route.parallel
+      return {
+        suffix: '-' + route.name + '-' + first,
+        route,
+        parallel,
+        task: {
+          ...task,
+          prepare: [...route.prepare, ...task.prepare],
+          subsequent: [...parallel, ...route.finish],
+        },
+      }
+    }),
+  )
+}
+export function decide(task: Journey, snapshot: Snapshot, selected: string) {
+  const row = index(snapshot[task.read], task.key).get(selected)
+  const field = task.routes[0].field
+  const value = row && Object.hasOwn(row, field) ? row[field] : undefined
+  const route = task.routes.find((r) => r.equals === String(value))
+  if (!route || !['string', 'number', 'boolean'].includes(typeof value))
+    throw Error('Uncovered decision')
+  return route.name
+}
+export function observed(task: Journey) {
+  return variants(task).flatMap((v) => stages(v.task))
+}
+
 export type Journey = z.infer<typeof journey>
 export type Step = z.infer<typeof scenario>
 export function stages(test: Journey) {
@@ -57,7 +100,38 @@ export function plan(input: unknown) {
     throw Error('Duplicate or vacuous journey')
   for (const task of tests) {
     const keys = new Map<string, string>()
-    for (const test of stages(task)) {
+
+    const routes = task.routes
+    if (
+      routes.length &&
+      (task.subsequent.length ||
+        routes.length < 2 ||
+        new Set(routes.map((r) => r.name)).size !== routes.length ||
+        new Set(routes.map((r) => r.equals)).size !== routes.length ||
+        routes.some((r) => r.field !== routes[0].field))
+    )
+      throw Error('Ambiguous or incomplete routes')
+    for (const { parallel } of routes) {
+      if (!parallel.length) continue
+      const [a, b] = parallel
+      if (
+        !b ||
+        parallel.some((t) => t.selection !== 'same' || t.prepare.length) ||
+        a.write === b.write ||
+        a.submit === b.submit ||
+        a.error === b.error ||
+        a.outcome === b.outcome ||
+        rules(a).some((x) =>
+          rules(b).some(
+            (y) =>
+              x.read === y.read &&
+              (x.field === y.field || [x.from, x.to, y.from, y.to].includes('$absent')),
+          ),
+        )
+      )
+        throw Error('Conflicting parallel paths')
+    }
+    for (const test of observed(task)) {
       const seen = new Set<string>()
       for (const rule of rules(test)) {
         const k = JSON.stringify([rule.read, rule.record, rule.field])
@@ -89,7 +163,7 @@ export function verifyStage(
   if (!step || (i > 0 && task.subsequent[i - 1].selection === 'same' && selected !== prior))
     throw Error('Selection changed between submits')
   const id = verifyEffects(step, before, selected, after)
-  for (const other of all)
+  for (const other of observed(task))
     for (const r of rules(other)) {
       if (
         !reads(step).includes(r.read) &&
@@ -103,13 +177,16 @@ export function matrix(tests: Journey[]) {
   return engines.flatMap((engine) =>
     languages.flatMap((lang) =>
       widths.flatMap((width) =>
-        tests.map((test) => ({
-          engine,
-          lang,
-          width,
-          test,
-          key: [engine, lang, width, test.id].join('-'),
-        })),
+        tests.flatMap((test) =>
+          variants(test).map(({ suffix }) => ({
+            suffix,
+            engine,
+            lang,
+            width,
+            test,
+            key: [engine, lang, width, test.id].join('-') + suffix,
+          })),
+        ),
       ),
     ),
   )
@@ -119,7 +196,11 @@ export function assertMatrix(
   results: Array<{
     key: string
     passed: boolean
-    submissions?: Array<{ attempts: number; step: number }>
+    decision?: string
+    joined?: boolean
+    overlap?: string[]
+    persisted?: boolean
+    submissions?: Array<{ attempts: number; step: number; write?: string; selected?: string }>
   }>,
 ) {
   const expected = matrix(tests)
@@ -131,15 +212,17 @@ export function assertMatrix(
           (r) =>
             r.key === c.key &&
             r.passed === true &&
-            (!c.test.subsequent.length ||
-              (r.submissions?.length === stages(c.test).length &&
-                r.submissions.every((s, i) => s.step === i + 1 && s.attempts === 2))),
+            (c.suffix
+              ? validRoute(c.test, c.suffix, r)
+              : !c.test.subsequent.length ||
+                (r.submissions?.length === stages(c.test).length &&
+                  r.submissions.every((s, i) => s.step === i + 1 && s.attempts === 2))),
         ),
     )
   )
     throw Error('Incomplete browser evidence')
 }
-function rules(test: Step) {
+function rules(test: Step | z.infer<typeof next>) {
   return [{ ...test, record: '$selected' }, ...test.effects]
 }
 export function reads(test: Step) {
@@ -254,3 +337,33 @@ export const required = [
   '@types/react-dom',
   'vite',
 ]
+
+function validRoute(task: Journey, suffix: string, r: Parameters<typeof assertMatrix>[1][number]) {
+  const v = variants(task).find((x) => x.suffix === suffix)
+  if (
+    !v ||
+    r.decision !== v.route?.name ||
+    !r.persisted ||
+    r.joined !== !!v.parallel.length ||
+    !isDeepStrictEqual(
+      r.overlap,
+      v.parallel.map((p) => p.write),
+    )
+  )
+    return false
+  const steps = stages(v.task)
+  const rows = r.submissions
+  return (
+    rows?.length === steps.length &&
+    rows.every(
+      (row, i) =>
+        row.step === i + 1 &&
+        row.write === steps[i].write &&
+        row.selected &&
+        (!i ||
+          v.task.subsequent[i - 1].selection === 'choose' ||
+          row.selected === rows[i - 1].selected) &&
+        row.attempts === (i === 1 && v.parallel.length ? 1 : 2),
+    )
+  )
+}

@@ -60,6 +60,46 @@ Inspect `release.browser[].submissions` in the generated evidence for the
 ordered attempts and paired captures. The fixture in `engine/fixture.ts`
 contains the complete example.
 
+### Conditional and parallel paths
+
+For a linear journey, use `routes: []`. Existing journeys that omit this field
+still run. For a decision, leave `subsequent` empty and supply 2 to 12 routes.
+Each route has a unique lowercase slug in `name`, the same `field` on the
+selected record and a distinct `equals` string. Values are compared exactly
+after converting a persisted string, number or boolean to text. Missing fields,
+unknown values and a decision that differs from the expected case fail the run.
+
+1. Each case starts with a fresh database. Route `prepare` actions select
+   initial data before the common preparation and first submit. The runner
+   reads that submission's persisted record to check which path should run.
+2. Supply either an empty `parallel` array or two independent submissions.
+   Both must use `selection: "same"`, empty preparation arrays, distinct
+   buttons, error and success controls, and separate write endpoints. Declare
+   disjoint effects. The runner holds both browser requests at the network
+   boundary before letting either complete. This tests overlapping browser
+   requests. It does not require simultaneous SQLite transactions.
+3. Supply one or more ordered submissions in `finish`. Its first submit must
+   remain hidden or disabled until both parallel operations succeed. Each
+   completion order gets its own case. One request succeeds, the other receives
+   HTTP 503 and must recover by keyboard retry. The runner checks the partial
+   state, verifies the completed work survives retry and checks all paths'
+   read endpoints after reload. Only one decision and one pair per route are
+   supported. Nested forks, loops and arbitrary predicates are outside this format.
+
+See [the executable order contract](../../engine/warehouse.ts) and
+[the generated application sources](../../engine/blueprint/warehouse).
+Run `npm run warehouse` and open `.loom/warehouse-<id>/evidence.json`.
+The 18 browser, locale and viewport combinations each require `stock-0`
+(inventory first), `stock-1` (station first) and `shortage-0` (backorder).
+Inspect `release.browser[]` for `decision`, `overlap` (the two intercepted
+endpoints in completion order), `joined`, `persisted`, step attempts, selected
+IDs, captures and accessibility findings. Both parallel steps share a partial
+state screenshot. The gate rejects missing cases and inconsistent attempts.
+Run `npm run warehouse:mutations` for Chromium checks against an early join,
+serialized requests, an actionable wrong branch, a dropped write and a duplicate.
+
+### Generated project checks
+
 The controller checks static import boundaries and cycles, injects strict TypeScript
 settings and runs the Node test entry, Vite production build and browser verification.
 Keep validation in contracts/, React and Mantine in web/ and Hono in server/.

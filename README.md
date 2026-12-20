@@ -63,13 +63,26 @@ npm run showcase
 
 The showcase uses scripted worker responses and an example owner. It intentionally omits a health endpoint. Watch the review fail, the repair add the route, and the checks run again. The package lookup, npm audit, Docker build, service probes, browser interactions and accessibility checks are real. Internet access is needed for registry queries and uncached downloads. No AI credits are used. For a quick interactive booking demo, run npm run demo and visit http://127.0.0.1:3000 in two tabs.
 
+### Try conditional and parallel journeys
+
+Run `npm run warehouse` with Docker running and Playwright installed. Loom
+generates a bilingual fulfillment app and checks 54 cases on fresh databases.
+An order with stock requires inventory and a packing station. The browser
+starts both operations, retries one after a simulated outage and releases the
+order only when both succeed. An unavailable order goes to the backorder queue.
+The run uses scripted workers and synthetic orders. No shipments are created.
+
+Run `npm run warehouse:mutations` to check that intentionally broken versions
+are rejected. See [journey configuration and evidence](docs/reference/verification.md#conditional-and-parallel-paths).
+
 ## Code quality and contributions
 
 Run `npm run quality` to check formatting and lint the engine, scripts, tests and
 root configuration. Lint warnings block the check. Use `npm run format` to apply
 formatting locally. Run `npm run verify` before submitting a change. It includes
 quality checks, strict TypeScript, Studio compatibility, browser journeys, the
-generated showcase and the local rollback rehearsal. Docker must be running.
+booking and warehouse examples, failure detection and the local rollback rehearsal.
+Docker must be running.
 
 Follow [the contribution guide](CONTRIBUTING.md) for documentation, issues and
 pull requests. GitHub templates are included here and in newly exported projects.

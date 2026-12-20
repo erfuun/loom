@@ -91,3 +91,14 @@ restore service, check data and log the outcome. No remote rollout in this scope
    commands, results, costs and residual limitations. Keep historical evidence
    readable. Reject unsupported legacy candidates with a migration message
    before promotion. No production or GitHub writes.
+
+## Conditional and parallel journeys
+
+1. AC-41. Extend the typed contract, discovery and worker instructions.
+   Validate route coverage and compatibility with sequential journeys.
+2. AC-42 and AC-43. Build the synthetic fulfillment fixture with SQLite and
+   bilingual controls. Coordinate independent requests in Playwright with
+   deterministic barriers, bounded timeouts and independent state reads.
+   Test completion orders and deliberately broken implementations.
+3. AC-44. Derive required cases before running the matrix, validate path
+   evidence, document the example and run the complete local verification gate.

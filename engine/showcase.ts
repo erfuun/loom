@@ -1,14 +1,23 @@
 import { project } from './flow.ts'
 import { fixture, idea } from './fixture.ts'
 import { resolve } from 'node:path'
-const id = 'lesson-' + Date.now()
+import { warehouse } from './warehouse.ts'
+const fulfillment = process.argv.includes('--warehouse')
+const id = (fulfillment ? 'warehouse-' : 'lesson-') + Date.now()
 const root = resolve('.loom', id)
 console.log('Scripted lesson. No language models or real approvals. Run ID', id)
-const flow = project(root, { execute: fixture, report: console.log })
-flow.start(idea, 'fixture')
+const flow = project(root, { execute: fulfillment ? warehouse : fixture, report: console.log })
+flow.start(
+  fulfillment ? 'Allocate synthetic orders, handle backorders and release to packing' : idea,
+  'fixture',
+)
 await flow.run()
 console.log(flow.state.pending)
-flow.answer('Reject duplicate reservations.')
+flow.answer(
+  fulfillment
+    ? 'Require both inventory and packing station. Backorder unavailable items.'
+    : 'Reject duplicate reservations.',
+)
 await flow.run()
 flow.approve(
   (await import('./protocol.ts')).digest(flow.state.scope).slice(0, 12),

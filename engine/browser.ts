@@ -1,4 +1,14 @@
-import { plan, stages, verifyStage, verifyEffects, reads, unchanged } from './policy.ts'
+import {
+  plan,
+  variants,
+  observed,
+  decide,
+  stages,
+  verifyStage,
+  verifyEffects,
+  reads,
+  unchanged,
+} from './policy.ts'
 import { chromium, firefox, webkit } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import { validateCatalog } from './locale-policy.ts'
@@ -12,6 +22,7 @@ export async function browse(
   lang = 'fa',
   visibility = 'private',
   engine: string = 'chromium',
+  suffix = '',
 ) {
   const executablePath =
     process.env.CHROMIUM ||
@@ -21,13 +32,17 @@ export async function browse(
   if (engine !== 'chromium' && engine !== 'firefox' && engine !== 'webkit')
     throw Error('Unknown engine')
   if (lang !== 'fa' && lang !== 'en') throw Error('Unknown language')
+  const original = plan([steps])[0]
+  const variant = variants(original).find((v) => v.suffix === suffix)
+  if (!variant) throw Error('Missing journey variant')
+  const { task, route: branch, parallel } = variant
+  const tracked = observed(original)
   const browser = await { chromium, firefox, webkit }[engine].launch({
     executablePath: engine === 'chromium' ? executablePath : undefined,
   })
-  const task = plan([steps])[0],
-    all = stages(task)
+  const all = stages(task)
   let test = all[0]
-  const key = [engine, lang, width, test.id].join('-')
+  const key = [engine, lang, width, test.id].join('-') + suffix
   const trace = join(root, key + '-failure.zip')
   let ctx: import('playwright').BrowserContext | undefined
   try {
@@ -46,9 +61,16 @@ export async function browse(
     const page = await context.newPage()
     const errors: string[] = []
     let accepting = false
+    let active: typeof all = []
+    let decision: string | undefined
+    const overlap: string[] = []
+    let joined = false
     page.on('request', (req) => {
       if (['GET', 'HEAD', 'OPTIONS'].includes(req.method())) return
-      if (!accepting || req.method() !== test.method || req.url() !== url + test.write)
+      if (
+        !accepting ||
+        !active.some((t) => t.method === req.method() && url + t.write === req.url())
+      )
         errors.push('Unexpected write during ' + test.id)
     })
     page.on('pageerror', (e) => errors.push(e.message))
@@ -58,7 +80,7 @@ export async function browse(
         errors.push('Network failure ' + new URL(r.url()).pathname)
     })
     page.on('response', (r) => {
-      if (r.status() >= 400 && new URL(r.url()).pathname !== test.write)
+      if (r.status() >= 400 && !active.some((t) => new URL(r.url()).pathname === t.write))
         errors.push('HTTP ' + r.status())
     })
     await page.goto(url)
@@ -133,7 +155,7 @@ export async function browse(
     const read = async () =>
       Object.fromEntries(
         await Promise.all(
-          [...new Set(all.flatMap(reads))].map(async (path) => {
+          [...new Set(tracked.flatMap(reads))].map(async (path) => {
             const response = await page.request.get(url + path, { maxRedirects: 0 })
             if (!response.ok()) throw Error('Journey read failed')
             return [path, await response.json()] as const
@@ -141,17 +163,111 @@ export async function browse(
         ),
       )
     const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
-      all.every((t) => unchanged(t, a, b))
+      tracked.every((t) => unchanged(t, a, b))
     let stored = await read()
     const submissions = []
     let previous: string | undefined
     for (const [i, phase] of all.entries()) {
+      if (i === 2 && parallel.length) continue
       test = phase
+      active = [test]
       const initial = await read()
       if (!same(stored, initial)) throw Error('State drift before submit ' + (i + 1))
       const label = all.length > 1 ? 'step-' + (i + 1) + '-' : ''
 
       const before = await capture(label + 'start')
+      if (i === 1 && parallel.length) {
+        if (!previous) throw Error('Missing parallel selection')
+        const gate = page.locator(all[3].submit)
+        const blocked = async () => {
+          if ((await gate.isVisible()) && (await gate.isEnabled())) throw Error('Early join')
+        }
+        await blocked()
+        const attempts = [0, 0]
+        const duplicate = deferred<void>()
+        const checked = async (wait: Promise<void>) => {
+          const result = await Promise.race([
+            wait.then(() => true),
+            duplicate.promise.then(() => false),
+          ])
+          if (!result) throw Error('Duplicate parallel write')
+        }
+        const pending = parallel.map(() => deferred<import('playwright').Route>())
+        const outcomes = parallel.map((t) => page.locator(t.outcome).filter({ hasText: t[lang] }))
+        for (const [j, t] of parallel.entries()) {
+          if (
+            (await page.locator(t.submit).getAttribute('data-loom-key')) !== previous ||
+            (await outcomes[j].isVisible())
+          )
+            throw Error('Invalid parallel controls')
+          verifyEffects(all[j + 1], initial, previous)
+          await page.route(url + t.write, async (route) => {
+            if (route.request().method() !== t.method) return route.abort()
+            if (++attempts[j] === 1) {
+              pending[j].resolve(route)
+              return
+            }
+            if (j === 1 && attempts[j] === 2) return route.continue()
+            duplicate.resolve()
+            errors.push('Duplicate parallel write')
+            return route.abort()
+          })
+        }
+        active = parallel.map((t) => ({
+          ...t,
+          id: task.id,
+          actor: task.actor,
+          initial: task.initial,
+        }))
+        accepting = true
+        // Hold both requests until the browser has issued the pair.
+        for (const t of parallel) await page.locator(t.submit).click()
+        const [winner, loser] = await barrier(pending.map((p) => p.promise))
+        overlap.push(...parallel.map((t) => t.write))
+        await blocked()
+        await winner.continue()
+        await checked(outcomes[0].waitFor())
+        await blocked()
+        const partial = await read()
+        verifyStage(task, 1, previous, previous, initial, partial)
+        await loser.fulfill({ status: 503, json: { error: 'Temporary failure' } })
+        await page.locator(parallel[1].error).waitFor()
+        await blocked()
+        if (
+          attempts.some((n) => n !== 1) ||
+          (await outcomes[1].isVisible()) ||
+          !same(partial, await read())
+        )
+          throw Error('Unsafe partial failure')
+        const middle = await capture('step-1-parallel-partial')
+        if ((await page.locator(parallel[1].submit).getAttribute('data-loom-key')) !== previous)
+          throw Error('Retry changed selection')
+        await page.locator(parallel[1].submit).focus()
+        await page.keyboard.press('Enter')
+        await checked(outcomes[1].waitFor())
+        stored = await read()
+        verifyStage(task, 2, previous, previous, partial, stored)
+        await gate.waitFor()
+        if (!(await gate.isEnabled())) throw Error('Join did not open')
+        joined = true
+        const after = await capture('step-3-finish')
+        accepting = false
+        for (const [j, t] of parallel.entries()) {
+          await page.unroute(url + t.write)
+          if (attempts[j] !== j + 1 || !(await outcomes[j].innerText()).includes(previous))
+            throw Error('Invalid path result')
+          submissions.push({
+            step: j + 2,
+            attempts: attempts[j],
+            selected: previous,
+            method: t.method,
+            write: t.write,
+            before: j ? middle : before,
+            after: j ? after : middle,
+          })
+        }
+        continue
+      }
       if (i === 0) {
         await page.keyboard.press('Tab')
         if (
@@ -211,6 +327,19 @@ export async function browse(
       await page.keyboard.press('Enter')
       await outcome.waitFor()
       stored = await read()
+      if (i === 0 && branch) {
+        decision = decide(original, stored, chosen)
+        if (decision !== branch.name) throw Error('Unexpected decision')
+        const allowed = new Set([...branch.parallel, ...branch.finish].map((t) => t.submit))
+        for (const other of original.routes) {
+          for (const step of [...other.parallel, ...other.finish]) {
+            if (allowed.has(step.submit)) continue
+            const control = page.locator(step.submit)
+            if ((await control.isVisible()) && (await control.isEnabled()))
+              throw Error('Inactive branch is actionable')
+          }
+        }
+      }
       const id = verifyStage(task, i, chosen, previous, initial, stored)
       if (chosen !== id || attempts !== 2 || !(await outcome.innerText()).includes(id))
         throw Error('Wrong item or duplicate submission')
@@ -242,6 +371,10 @@ export async function browse(
       before: submissions[0].before,
       after: submissions[submissions.length - 1].after,
       submissions,
+      decision,
+      overlap,
+      joined,
+      persisted: true,
       passed: true,
       id: test.id,
     }
@@ -253,7 +386,7 @@ export async function browse(
   }
 }
 if (import.meta.main) {
-  const [url, width, lang, visibility, engine, id] = process.argv.slice(2)
+  const [url, width, lang, visibility, engine, id, suffix] = process.argv.slice(2)
   mkdirSync('locale-evidence', { recursive: true })
   validateCatalog(JSON.parse(readFileSync('web/messages.json', 'utf8')))
   const steps = JSON.parse(readFileSync('tests/journey.json', 'utf8'))
@@ -266,6 +399,29 @@ if (import.meta.main) {
       lang,
       visibility,
       engine,
+      suffix,
     ),
   )
+}
+
+export async function barrier<T>(requests: Promise<T>[], timeout = 6000) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      Promise.all(requests),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Error('Missing concurrent request')), timeout)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((accept) => {
+    resolve = accept
+  })
+  return { promise, resolve }
 }
