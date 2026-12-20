@@ -2,13 +2,31 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { ensure } from './store.ts'
 const exec = promisify(execFile)
+const gitHookVars = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_COMMON_DIR',
+  'GIT_PREFIX',
+]
+export function cleanGitEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...base, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' }
+  for (const key of gitHookVars) delete env[key]
+  return env
+}
 export async function run(bin: string, args: string[], cwd?: string, timeout = 60000) {
+  const env: NodeJS.ProcessEnv =
+    bin === 'git'
+      ? cleanGitEnv()
+      : { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' }
   const { stdout } = await exec(bin, args, {
     cwd,
     timeout,
     maxBuffer: 4000000,
     windowsHide: true,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1' },
+    env,
   })
   return stdout.trim()
 }
