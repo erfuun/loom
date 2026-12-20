@@ -1,28 +1,51 @@
 <!doctype html>
-<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوم — کارگاه محلی توسعهٔ وب با هوش مصنوعی</title><meta name="description" content="با کمک عامل‌های تخصصی هوش مصنوعی، ایده را به یک برنامهٔ وب آزموده تبدیل کنید. ابزارها را انتخاب کنید، محدودهٔ کار را تأیید کنید و نتیجه را روی رایانهٔ خود ببینید.">
-<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css"><link rel="canonical" href="https://erfuun.github.io/loom/fa.html"><link rel="alternate" hreflang="en" href="https://erfuun.github.io/loom/"><link rel="alternate" hreflang="fa" href="https://erfuun.github.io/loom/fa.html"></head>
-<body><header><a class="brand" href="./fa.html" dir="ltr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" fill="#151714"><path d="M0 8h8v24H0zM12 0h8v32h-8zM24 0h8v24h-8z" transform="translate(7 0) skewX(-13)"/></svg>Loom</a>
-<nav><a href="#workflow">روند کار</a><a href="#start">شروع سریع</a></nav>
-<a class="lang" href="./" lang="en"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12H22"/></svg>English</a>
-<a class="git" href="https://github.com/erfuun/loom">GitHub ↗</a></header>
-<main><section class="hero"><div><small>متن‌باز · مجوز MIT</small>
-<h1>محلی بسازید.<br>کنترل <em>با شماست.</em></h1>
-<p>با کمک عامل‌های تخصصی هوش مصنوعی، ایده را به یک برنامهٔ وب آزموده تبدیل کنید. ابزارها را انتخاب کنید، محدودهٔ کار را تأیید کنید و نتیجه را روی رایانهٔ خود ببینید.</p><div class="actions"><a class="btn" href="#start">شروع کنید <span>↓</span></a><a href="#workflow">روند کار ↓</a></div></div>
-<img src="stack.svg" width="560" height="460" alt=""></section>
-<section id="workflow"><small>نمونهٔ از پیش نوشته‌شده</small><h2>از ایده تا برنامه</h2>
-<div class="steps"><button aria-pressed="true"><b>01</b> ایده</button><button aria-pressed="false"><b>02</b> تأیید</button><button aria-pressed="false"><b>03</b> ساخت</button><button aria-pressed="false"><b>04</b> بررسی</button><button aria-pressed="false"><b>05</b> اصلاح</button></div>
-<div aria-live="polite"><article ><div><h3>رزرو استودیوی رادیو</h3><p>دانشجویان باید بتوانند برای فردا استودیوی رادیوی دانشگاه را رزرو کنند. لوم پیش از ساخت دربارهٔ رزروهای هم‌زمان سؤال می‌کند.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 01</span><br>رزرو تکراری مجاز است؟</aside></article><article hidden><div><h3>تأیید محدودهٔ کار</h3><p>مسئول پروژه رزرو تکراری را رد می‌کند و نسخهٔ مشخصی از طرح را تأیید می‌کند. با تغییر طرح به تأیید تازه نیاز است.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 02</span><br>هر نوبت فقط یک رزرو دارد.</aside></article><article hidden><div><h3>تقسیم کار</h3><p>عامل‌ها رابط کاربری، سرویس و آزمون‌ها را بر اساس طرح تأییدشده آماده می‌کنند. لوم خروجی آن‌ها را یکپارچه می‌کند.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 03</span><br>برنامه برای بررسی آماده است.</aside></article><article hidden><div><h3>کشف مسیر جاافتاده</h3><p>در این نمونه عمداً مسیر بررسی سلامت حذف شده است. بررسی شکست می‌خورد و لوم مشکل را برای اصلاح گزارش می‌کند.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 04</span><br>مسیر /health پیدا نشد.</aside></article><article hidden><div><h3>اصلاح و بررسی دوباره</h3><p>عامل مسئول مسیر را اضافه می‌کند. لوم بررسی‌ها را دوباره اجرا می‌کند و پس از موفقیت، کد و شواهد را برای بازبینی محلی آماده می‌کند.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 05</span><br>بررسی سلامت موفق بود.</aside></article></div>
-</section>
-<section id="start"><small>نصب محلی</small><h2>شروع سریع</h2>
-<p>به Node.js 24 یا جدیدتر، npm، گیت و داکر فعال نیاز دارید. کار را به ویرایشگر بسپارید یا وارد ابزار هوش مصنوعی خود شوید. اجرای زنده ممکن است اعتبار حساب را مصرف کند.</p>
-<div class="terminal"><div><span>Terminal</span><button id="copy" aria-live="polite" data-ok="کپی شد" data-error="دستی کپی کنید">کپی فرمان‌ها</button></div><pre tabindex="0" dir="ltr"><code>git clone https://github.com/erfuun/loom.git
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوم — فضای کار محلی برای عامل‌های برنامه‌نویسی</title><meta name="description" content="لوم عامل‌های هوش مصنوعی را روی رایانهٔ شما هماهنگ می‌کند تا برای برنامهٔ وب طرح تهیه کنند و پس از تأیید شما آن را در داکر بسازند و بیازمایند.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css">
+<link rel="canonical" href="https://erfuun.github.io/loom/fa.html"><link rel="alternate" hreflang="en" href="https://erfuun.github.io/loom/"><link rel="alternate" hreflang="fa" href="https://erfuun.github.io/loom/fa.html"></head>
+<body><header><div class="wrap bar"><a class="brand" href="fa.html"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#006e61" stroke-width="1.9" stroke-linejoin="round"><path d="M3 10 10 3h5L3 15v-5Zm6 11H4L21 4v5Zm5 0 7-7v5l-2 2Z"/></svg>Loom</a>
+<nav><a href="https://github.com/erfuun/loom/blob/main/docs/reference/workspace.md#ai-projects">راهنما ↗</a><a href="https://github.com/erfuun/loom#choose-any-supported-provider">ابزارهای هوش مصنوعی ↗</a><a href="https://github.com/erfuun/loom/blob/main/app/RUNBOOK.md#ai-project-recovery">رفع مشکل ↗</a></nav>
+<a id="lang" lang="en" href="./">English</a>
+<a class="github" href="https://github.com/erfuun/loom">GitHub ↗</a></div></header>
+<main class="wrap">
+<div class="layout"><section>
+<h1>فضای کار محلی برای<br><span>عامل‌های برنامه‌نویسی</span></h1>
+<p class="intro">لوم عامل‌های هوش مصنوعی را روی رایانهٔ شما هماهنگ می‌کند تا برای برنامهٔ وب طرح تهیه کنند و پس از تأیید شما آن را در داکر بسازند و بیازمایند.</p>
+<div class="tabs" id="mode"><button aria-pressed="true">فضای کار</button><button aria-pressed="false">خط فرمان</button><button aria-pressed="false">نمونهٔ آموزشی</button></div>
+<div class="terminal">
+<div class="bar"><span dir="ltr">Terminal</span><button id="copy" data-ok="کپی شد" data-error="دستی کپی کنید"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="2"><path d="M9 9h12v12H9zM15 5V3H3v12h2"/></svg><span aria-live="polite">کپی</span></button></div>
+<pre dir="ltr" ><code>git clone https://github.com/erfuun/loom.git
 cd loom
 npm ci
 npm ci --prefix app
 npm ci --prefix examples/studio
 npx playwright install chromium firefox webkit
 npm run loom -- doctor
-npm start</code></pre></div>
-<p>برای اجرای نمونهٔ رزرو بدون مصرف اعتبار هوش مصنوعی، به جای فرمان آخر از <code dir="ltr">npm run showcase</code> استفاده کنید.</p>
-<a href="https://github.com/erfuun/loom#quick-start">راهنمای نصب ↗</a></section></main>
-<footer><strong>Loom</strong><a href="https://github.com/erfuun/loom/blob/main/LICENSE">MIT ↗</a><a href="https://github.com/erfuun/loom">GitHub ↗</a></footer><script src="page.js"></script></body></html>
+<strong>npm run workspace</strong></code></pre><pre dir="ltr" hidden><code>git clone https://github.com/erfuun/loom.git
+cd loom
+npm ci
+npm ci --prefix app
+npm ci --prefix examples/studio
+npx playwright install chromium firefox webkit
+npm run loom -- doctor
+<strong>npm start</strong></code></pre><pre dir="ltr" hidden><code>git clone https://github.com/erfuun/loom.git
+cd loom
+npm ci
+npm ci --prefix app
+npm ci --prefix examples/studio
+npx playwright install chromium firefox webkit
+npm run loom -- doctor
+<strong>npm run showcase</strong></code></pre></div>
+<p class="requires">به Node.js 24 یا جدیدتر، npm، گیت و داکر نیاز دارید. <a href="https://github.com/erfuun/loom#quick-start">راهنمای نصب ↗</a></p>
+<div class="next" aria-live="polite"><div >پس از اجرا <a href="http://127.0.0.1:14310/#projects">پروژه‌های هوش مصنوعی ↗</a> را باز کنید. برای اجرای اختیاری ترد در پایانه‌ای دیگر <code>npm run tracker</code> را اجرا کنید.</div><div hidden>شناسه‌ای مانند <code>radio-booth</code> وارد کنید، برای کار با ویرایشگر <code>handoff</code> را انتخاب کنید و ایده را بنویسید. برای ادامه <code>npm start</code> را با همان شناسه اجرا کنید.</div><div hidden>اصلاح و تکرار بررسی ناموفق سلامت را ببینید. این نمونه با پاسخ‌های آماده و بدون مصرف اعتبار هوش مصنوعی اجرا می‌شود. داکر و اینترنت لازم است.</div></div></section>
+<section class="tour"><div class="bar"><h2>درون لوم</h2><button id="zoom">⛶ بزرگ‌نمایی</button></div>
+<div class="frame"><img width="1150" height="740" alt="ایده — radio-booth" src="fa0.png" hidden><img width="1150" height="740" alt="پرسش‌ها — radio-booth" src="fa1.png" ><img width="1150" height="740" alt="بازبینی طرح — radio-booth" src="fa2.png" hidden></div>
+<div class="tabs" id="tour"><button aria-pressed="false">ایده</button><button aria-pressed="true">پرسش‌ها</button><button aria-pressed="false">بازبینی طرح</button></div>
+<div class="notes" aria-live="polite"><p hidden>پروژهٔ radio-booth را بسازید و کاربرانش را معرفی کنید. انتخاب ابزار تا پیش از اجرا درخواستی نمی‌فرستد.</p><p >دو دانشجو ساعت یکسانی می‌خواهند. درخواست دوم رد شود یا فهرست انتظار بسازیم؟</p><p hidden>طرح‌ها را مقایسه و نسخهٔ مشخصی را تأیید کنید. تغییر قانون رزرو به تأیید تازه نیاز دارد.</p></div>
+<small>تصاویر واقعی فضای کار با داده‌های نمونه.</small></section></div>
+<section class="guide"><h2>کار با لوم</h2>
+<div><a href="https://github.com/erfuun/loom/blob/main/docs/reference/workspace.md#ai-projects">راهنما ↗</a><p>ساخت پروژه، تحویل کار به ویرایشگر و بررسی نتیجه.</p></div><div><a href="https://github.com/erfuun/loom#choose-any-supported-provider">ابزارهای هوش مصنوعی ↗</a><p>مقایسهٔ Codex، Claude Code، Antigravity، OpenCode و ویرایشگر. اجرای زنده ممکن است اعتبار مصرف کند.</p></div><div><a href="https://github.com/erfuun/loom/blob/main/app/RUNBOOK.md#ai-project-recovery">رفع مشکل ↗</a><p>ادامهٔ اجرای متوقف‌شده یا بازیابی پروژه از نسخهٔ پشتیبان.</p></div>
+</section></main><footer class="wrap bar">Loom <a href="https://github.com/erfuun/loom/blob/main/LICENSE">MIT ↗</a></footer>
+<dialog aria-label="پیش‌نمایش فضای کار"><form method="dialog"><button>بستن ×</button></form><div></div></dialog>
+<script src="page.js"></script></body></html>
