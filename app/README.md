@@ -16,9 +16,8 @@ The AI projects tab shares state with the root Loom CLI. Use the root
 imports the engine and needs the root dependencies. Select a project to
 read the next action, proposed design directions (with sandboxed visual
 mockups in desktop and mobile frames, a raw wireframe toggle, and
-localized interface copy), rendered Markdown scope documents, live
-workflow role statuses (done, running, failed, interrupted, or pending in
-pipeline order), and run history. Use Linked issue to connect an existing
+localized interface copy), rendered Markdown scope documents, and run
+history. Use Linked issue to connect an existing
 change. Open Linked AI projects from the change to return to that project.
 The issue's checks and approvals remain independent.
 
