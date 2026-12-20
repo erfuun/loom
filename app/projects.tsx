@@ -754,20 +754,45 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                   </form>
                 </section>
               )}
-              {p.release && (
+              {p.reviews && Object.keys(p.reviews).length > 0 && (
+                <section>
+                  <h2>{l('نتیجهٔ بازبینی کیفیت و امنیت', 'Quality and audit reviews')}</h2>
+                  {Object.entries(p.reviews).map(([role, r]) => (
+                    <details key={role} open={r.verdict !== 'pass'}>
+                      <summary>
+                        <bdi>{role}</bdi> · <span>{r.verdict}</span>
+                      </summary>
+                      {r.evidence && <Markdown text={r.evidence} />}
+                      {r.issues.length > 0 && (
+                        <ul>
+                          {r.issues.map((issue, idx) => (
+                            <li dir="auto" key={role + '-' + idx}>
+                              {issue}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </details>
+                  ))}
+                </section>
+              )}
+              {(p.release || p.captures.length > 0) && (
                 <section>
                   <h2>
-                    {l('شواهد آزمون', 'Test evidence')} · {digits(p.cases?.length)}
+                    {l('شواهد آزمون', 'Test evidence')}
+                    {p.release ? ' · ' + digits(p.cases?.length) : ''}
                   </h2>
-                  <p dir="ltr">{p.health}</p>
-                  <details>
-                    <summary>{l('کنترل کیفیت', 'Quality checks')}</summary>
-                    <textarea
-                      readOnly
-                      aria-label={l('جزئیات', 'Details')}
-                      value={JSON.stringify(p.checks, null, 2)}
-                    />
-                  </details>
+                  {p.health && <p dir="ltr">{p.health}</p>}
+                  {p.checks && (
+                    <details>
+                      <summary>{l('کنترل کیفیت', 'Quality checks')}</summary>
+                      <textarea
+                        readOnly
+                        aria-label={l('جزئیات', 'Details')}
+                        value={JSON.stringify(p.checks, null, 2)}
+                      />
+                    </details>
+                  )}
                   {p.cases?.map((c) => (
                     <details key={c.key}>
                       <summary>
@@ -797,15 +822,17 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                       )}
                     </details>
                   ))}
-                  <label>
-                    {l('تصویر آزمون', 'Test screenshot')}
-                    <select id="aiCapture" value={image} onChange={(e) => show(e.target.value)}>
-                      <option value="">—</option>
-                      {p.captures.map((k) => (
-                        <option key={k}>{k}</option>
-                      ))}
-                    </select>
-                  </label>
+                  {p.captures.length > 0 && (
+                    <label>
+                      {l('تصویر آزمون', 'Test screenshot')}
+                      <select id="aiCapture" value={image} onChange={(e) => show(e.target.value)}>
+                        <option value="">—</option>
+                        {p.captures.map((k) => (
+                          <option key={k}>{k}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {image && (
                     <img
                       alt={image}

@@ -1,6 +1,6 @@
 import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, existsSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, rmSync, existsSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { dashboard } from '../engine/dashboard.ts'
@@ -138,4 +138,26 @@ test('stale dashboard error clears once CLI advances project stage or calls', as
   const flow = project(dir)
   flow.answer('Proceed with updated scope')
   assert.equal(ui.detail('cli-advance').error, '')
+})
+
+test('dashboard surfaces quality/audit reviews and partial captures even when blocked', (t) => {
+  const { ui, base } = workspace(t)
+  const dir = join(base, 'blocked-proof')
+  const flow = project(dir)
+  flow.start('Proof', 'codex')
+  flow.state.stage = 'blocked'
+  flow.state.reviews = {
+    quality: { verdict: 'pass', evidence: 'Checked all files token=secret-value', issues: [] },
+    audit: { verdict: 'fail', evidence: 'Found issue', issues: ['Fix header'] },
+  }
+  flow.save()
+  const pngName = 'chromium-fa-375-AC-1-finish.png'
+  writeFileSync(join(dir, pngName), Buffer.from('PNG'))
+  const detail = ui.detail('blocked-proof')
+  assert.equal(detail.reviews?.quality.verdict, 'pass')
+  assert.doesNotMatch(detail.reviews?.quality.evidence ?? '', /secret-value/)
+  assert.equal(detail.reviews?.audit.issues[0], 'Fix header')
+  assert.deepEqual(detail.captures, [pngName])
+  assert.equal(ui.image('blocked-proof', pngName).toString(), 'PNG')
+  assert.throws(() => ui.image('blocked-proof', '../state.json'), /NOT_FOUND/)
 })

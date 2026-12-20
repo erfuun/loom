@@ -1,5 +1,6 @@
 form svg {
   margin-inline-end: 7px;
+  vertical-align: middle;
 }
 .event small {
   margin-inline-start: 12px;
@@ -528,6 +529,9 @@ pre {
   .dial {
     display: none;
   }
+}
+.scopeCard form label {
+  display: block;
 }
 .scopeCard label:focus-within {
   color: var(--green);
