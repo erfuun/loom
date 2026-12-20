@@ -6,6 +6,7 @@ Run these from the root with the console running.
 | --- | --- |
 | npm run workspace | Start the local console on 14310 |
 | npm run tracker | Start the independent reference service on 14311 |
+| npm run sync:thread -- ID | Mirror a Loom project's stage, criteria and repair rounds into Thread (`--watch` to keep syncing) |
 | node app/cli.ts list | List tracked changes |
 | node app/cli.ts show 0-42 | Inspect the current version, diff and evidence |
 | node app/cli.ts check 0-42 | Start checks for an implementing change |
@@ -68,6 +69,13 @@ Export, deploy, stop and rollback require confirm equal to version. Deploy
 also needs release and port. Rollback requires operator and reason.
 Poll the detail endpoint while running. A busy or stale operation returns
 409. Missing consent returns 403 and invalid task answers return 422.
+
+Run `npm run sync:thread -- <project-id> --watch` while `npm run tracker` is running
+to mirror a Loom project's stage, acceptance criteria (`AC-N`), and audit repair rounds
+from `.loom/<project-id>/` into Thread's Kanban board without modifying `app/reference/`.
+Items are matched idempotently by title prefix (`[<project-id>]`), so reruns update
+statuses in place instead of creating duplicates. Pass `--url` to override
+`http://127.0.0.1:14311` or `--user` to select a Thread member.
 
 Run `npm run dashboard:test` for a synthetic Chromium handoff with a real
 build, repair, local deployments and recovery. The two containers use the
