@@ -32,13 +32,13 @@ function local(base: string, ...parts: string[]) {
   }
   return path
 }
-const safe = (s: string) =>
+const safe = (s: string, max = 500) =>
   s
     .replace(
       /(?:bearer\s+|(?:token|password|secret|api[_-]?key)\s*[:=]\s*)\S+|(?:gh[pousr]_|github_pat_|sk-)[\w-]+/gi,
       '[redacted]',
     )
-    .slice(0, 500)
+    .slice(0, max)
 type Meta = {
   revision?: number
   issue?: string
@@ -77,6 +77,9 @@ function events(dir: string) {
       try {
         const { at, type, role, stage, provider, attempt, reason, operator, release, port } =
           JSON.parse(line)
+        const items = Array.isArray(reason)
+          ? reason.map((entry) => safe(String(entry), 4000))
+          : undefined
         return [
           {
             at: String(at),
@@ -85,7 +88,12 @@ function events(dir: string) {
             stage: stage as string | undefined,
             provider: provider as string | undefined,
             attempt: attempt as number | undefined,
-            detail: safe([operator, reason, release, port].filter(Boolean).join(' · ')),
+            detail: safe(
+              [operator, Array.isArray(reason) ? '' : reason, release, port]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            items,
           },
         ]
       } catch {
@@ -191,7 +199,7 @@ export function dashboard(
       answers: s.answers,
       approval: s.approval,
       exported: release && m.exported?.endsWith('export-' + release) ? m.exported : undefined,
-      failure: s.failure?.map(safe),
+      failure: s.failure?.map((item) => safe(item, 4000)),
       events: events(dir),
       releases: s.releases.map(({ port, release, running }) => ({ port, release, running })),
       checks: s.release?.checks,
