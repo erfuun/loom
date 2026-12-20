@@ -1,16 +1,15 @@
 {
-  "compilerOptions": {
-    "strict": true,
-    "module": "NodeNext",
-    "target": "ES2023",
-    "noEmit": true,
-    "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
-    "resolveJsonModule": true,
-    "jsx": "react-jsx",
-    "types": ["node", "vite/client"],
-    "erasableSyntaxOnly": true,
-    "allowJs": false
-  },
-  "include": ["*.ts", "*.tsx", "public/*.ts"]
+  "extends": "./app/reference/tsconfig.json",
+  "include": [
+    "app/*.ts",
+    "app/test/*.ts",
+    "app/public/*.ts",
+    "app/reference/public/*.ts",
+    "app/*.tsx",
+    "app/reference/*.ts",
+    "app/reference/*.tsx",
+    "engine/*.ts",
+    "tests/*.ts",
+    "scripts/*.ts"
+  ]
 }
