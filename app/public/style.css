@@ -740,6 +740,57 @@ pre {
 #aiProjects li:first-child {
   border-color: var(--green);
 }
+#aiProjects .aiRoutes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+#aiProjects .aiRoutes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-inline-start: 3px solid var(--line);
+  padding: 7px 12px;
+  border-radius: 0 8px 8px 0;
+  background: #f9fbfa;
+}
+#aiProjects .aiRoutes li[data-state="done"] {
+  border-color: var(--green);
+}
+#aiProjects .aiRoutes li[data-state="running"] {
+  border-color: #d29430;
+  background: #fffaf0;
+}
+#aiProjects .aiRoutes li[data-state="failed"],
+#aiProjects .aiRoutes li[data-state="interrupted"] {
+  border-color: #cc4d34;
+  background: #fff5f3;
+}
+#aiProjects .aiRouteState {
+  font-size: 0.78rem;
+  font-weight: 650;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: #edf2f0;
+  color: var(--muted);
+}
+#aiProjects .aiRouteState.done {
+  background: #d9f2e8;
+  color: #085a4b;
+}
+#aiProjects .aiRouteState.running {
+  background: #ffebc7;
+  color: #7d4700;
+}
+#aiProjects .aiRouteState.failed,
+#aiProjects .aiRouteState.interrupted {
+  background: #fde5e1;
+  color: #a1271e;
+}
 .linkedAI {
   padding: 9px 18px;
   background: white;

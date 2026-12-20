@@ -3,6 +3,7 @@ import type { ProjectDetail, ProjectList } from '../engine/dashboard.ts'
 import { Markdown } from './markdown.tsx'
 import { parseWireframeMockup, type MockupToken, type MockupViewport } from './mockup.ts'
 import { language, digits, stamp } from './reference/public/locale.ts'
+import { workflowProgress, type RoleState } from './workflow-status.ts'
 const l = (fa: string, en: string) => (language === 'fa' ? fa : en)
 const label = (k: string) =>
   (
@@ -44,6 +45,16 @@ const label = (k: string) =>
       stopped: l('متوقف شد', 'Stopped'),
     }) as Record<string, string>
   )[k] ?? k
+const roleStateLabel = (state: RoleState) =>
+  state === 'done'
+    ? l('انجام شد', 'Done')
+    : state === 'running'
+      ? l('در حال اجرا', 'Running')
+      : state === 'failed'
+        ? l('ناموفق', 'Failed')
+        : state === 'interrupted'
+          ? l('متوقف شد', 'Interrupted')
+          : l('در انتظار', 'Pending')
 const subscribe = (refresh: () => void) => {
   document.addEventListener('localechange', refresh)
   window.addEventListener('hashchange', refresh)
@@ -651,10 +662,16 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                           'Project context and source may be sent to these providers and consume credits.',
                         )}
                       </p>
-                      <ul>
-                        {p.routes.map((r) => (
-                          <li key={r.role}>
-                            {label(r.role)} · {r.provider} {r.model}
+                      <ul className="aiRoutes">
+                        {workflowProgress(p.routes, p.events, p.running).map((r) => (
+                          <li key={r.role} data-state={r.state}>
+                            <span>
+                              <strong>{label(r.role)}</strong> · {label(r.provider)}{' '}
+                              {r.model && <bdi>{r.model}</bdi>}
+                            </span>
+                            <span className={'aiRouteState ' + r.state}>
+                              {roleStateLabel(r.state)}
+                            </span>
                           </li>
                         ))}
                       </ul>
