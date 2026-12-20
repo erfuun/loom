@@ -70,3 +70,80 @@ depends on the account plan. [Actions usage](https://docs.github.com/en/billing/
 can incur charges for private repositories. Check entitlements, workflows, minutes
 and storage before any push. Block live tests if unavailable or potentially billable
 without separate consent. Docker CLI is installed here but its daemon was unavailable.
+
+## Node and TypeScript architecture revision · 2026-12-19
+
+This selection supersedes the earlier JavaScript and browser-module recommendation.
+Keep the private loopback deployment, local GitHub CLI, no-network test execution,
+SQLite volume and Node 24 Linux service contract. Recheck the patched
+[Node 24 LTS release](https://nodejs.org/en/blog/release/v24.24.0)
+and [security notices](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+before pinning an image digest. Exercise a supported patched Node 26 on Windows.
+The development host reports Node 26.14.0 and npm 12.2.3. Host versions are
+observations, not release pins. No machine-wide upgrade is part of approval.
+
+| Decision | Default | Alternative and tradeoff |
+| --- | --- | --- |
+| UI | React with Mantine Core, Hooks and Form. Use DirectionProvider for dynamic Persian RTL, a theme per product, CSS modules and accessible primitives for panels, forms and dialogs. | Material UI with Emotion and Stylis RTL provides extensive controls. Its extra style configuration and component overrides add work for these two visual identities. Both require portal, focus, direction and keyboard tests. |
+| Service | Hono on Node, runtime Zod contracts and SQLite adapters. One deployable per app, one transaction per local write and its audit event. | Native Node HTTP with the same schema and database has fewer dependencies but duplicates route composition, request parsing and error handling. Keep domain policies independent of both. |
+| Rendering | Vite production client for private interactive apps. Build assets once and serve locally under the same origin. | Use static or server-rendered React with the same component framework for public indexable pages where discovery requires it. Verify initial HTML, metadata and hydration. No additional runtime or hosting assumed. |
+
+Use the [Mantine RTL guide](https://mantine.dev/styles/rtl/),
+[component styling](https://mantine.dev/styles/styles-api/),
+[modal behavior](https://mantine.dev/core/modal/),
+[Vite setup](https://mantine.dev/guides/vite/),
+[Mantine 9 migration](https://mantine.dev/guides/8x-to-9x/) and
+[Material UI RTL setup](https://mui.com/material-ui/customization/right-to-left/).
+Check [React versions](https://react.dev/versions),
+[React upgrade guidance](https://react.dev/blog/2024/04/25/react-19-upgrade-guide),
+[Vite requirements](https://vite.dev/guide/), [Vite migration](https://vite.dev/guide/migration),
+[TypeScript strictness](https://www.typescriptlang.org/tsconfig/strict.html),
+[Hono for Node](https://hono.dev/docs/getting-started/nodejs) and
+[Zod migration](https://zod.dev/v4/changelog).
+
+### Registry evidence and maintenance
+
+Read npm stable tags, exact versions, engine and peer ranges, deprecation and
+repository metadata. Candidate versions observed on the review date follow.
+
+- TypeScript 7.1.2, Vite 8.4.4, Biome 2.6.11, @types/node 24.19.5 to match
+  the Node 24 deployment contract despite the 26.6.12 latest tag.
+- React and react-dom 19.3.1, @types/react 19.3.4, @types/react-dom 19.3.0,
+  @mantine/core, @mantine/hooks and @mantine/form 9.9.1. The Mantine peers
+  require React 19.2 or compatible later 19.x and matching Hooks.
+- Hono 5.0.3, @hono/node-server 2.1.13 and Zod 4.6.7. The adapter accepts
+  Hono 5. The Node 24 target satisfies the observed Node 22.12 minimums.
+- @playwright/test and playwright 1.66.1, @axe-core/playwright 4.14.1.
+  Pin browser revisions and matching OS image. WebKit emulation cannot
+  certify Safari on a physical iPhone.
+- Alternative checked only. @mui/material and @mui/stylis-plugin-rtl 9.6.0,
+  @emotion/react 11.14.0, @emotion/styled 11.14.1 and stylis 4.4.0.
+
+No selected candidate reported deprecation. Registry compatibility is preliminary.
+After approval perform a clean locked build, peer resolution, offline production
+smoke test, full and production audits, and verify package sources against
+[Mantine](https://github.com/mantinedev/mantine/security/advisories),
+[Hono](https://github.com/honojs/hono/security/advisories) and
+[Vite](https://github.com/vitejs/vite/security/advisories). Apply upgrades in
+isolated changes with the same test matrix. Future projects repeat the checks
+at discovery. Do not freeze these versions as universal future defaults.
+
+### Interaction and verification
+
+Desktop keeps the queue or board and a detail inspector. Phones show the
+selected item with a visible return action and restore the invoking card.
+Preserve Vazirmatn, the teal release dial and the indigo Tehran board. Keep
+the previous stable content during refresh, announce loading without moving
+focus, distinguish no data from no matches and offer a reset. Errors appear
+at the failed action with the user's work intact. A successful write shows
+the updated item and its history. Follow [WCAG 2.2](https://www.w3.org/TR/WCAG22/),
+[dialog guidance](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/dialog),
+[Playwright browsers](https://playwright.dev/docs/browsers),
+[visual comparisons](https://playwright.dev/docs/test-snapshots),
+[retry semantics](https://playwright.dev/docs/test-retries) and
+[traces](https://playwright.dev/docs/trace-viewer).
+
+Local execution assumes existing hardware and open-source controls, with zero
+new service fees. Budget extra disk for three browser engines and local traces.
+Benchmark actual run time and split the existing 15-minute CI job by browser
+with a required aggregate check. No hosted CI usage or spend is authorized.

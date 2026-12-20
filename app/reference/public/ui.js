@@ -1,4 +1,4 @@
-const paths = {
+export const paths = {
   grid: 'M3 4h4v16H3zM10 4h4v11h-4zM17 4h4v14h-4z',
   lines: 'M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13',
   chat: 'M3 4h18v13H9l-6 4z',
@@ -34,4 +34,6 @@ export function icon(key) {
   svg.append(path)
   return svg
 }
-for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon))
+export function decorate() {
+  for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon))
+}

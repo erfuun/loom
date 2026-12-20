@@ -39,3 +39,25 @@ Three approaches to the same review task informed this proposal.
 - A linked overview and inspector keeps the current item beside its context. It costs horizontal space, so on phones open one focused view and restore the prior position on return. Recommended for these two apps.
 
 For Loom use an interactive release timeline with evidence at each stop. For Thread use a board with compact issue cards, a list alternative and a focused detail pane. Show hierarchy through spacing, Persian typography and purposeful movement. Keep artwork away from dense working areas. No new external services, paid calls, production deployment or permission changes.
+
+## Architecture and automated product quality
+
+D15. Use Node and strict TypeScript throughout the active controller, CLI, API,
+web applications, test harness and new project templates. Keep Studio isolated
+as a compatibility fixture. Preserve documented entry points via thin launchers,
+existing databases, Git history, bilingual defaults and historical approvals.
+
+D16. Use a complete React component framework by default, including small
+interactive projects. Build shared accessible interaction patterns, direction,
+validation and focus management once. Give Loom and Thread separate themes and
+feature compositions. Future projects derive their own visual identity during
+discovery. The stack review records project constraints and explicitly justifies
+deviations. A silent fallback to bespoke DOM widgets fails review.
+
+D17. No person runs tests, reviews screenshots or authorizes a UX result.
+Replace the local visual answer file and manual keyboard step with automated
+evidence and release decisions. Report measured behavior, visual differences
+and limitations separately. A pass does not prove subjective satisfaction.
+The original scope owner, independent merge reviewer and external action
+permissions remain unchanged. Do not send screenshots, source or traces to
+external providers. Reuse local hardware and synthetic data.

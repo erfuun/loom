@@ -227,6 +227,7 @@ export const catalog = {
   Add: 'افزودن',
   Remove: 'حذف',
   Confirm: 'تأیید',
+  'Saving…': 'در حال ذخیره…',
   'Working on': 'در حال انجام',
   'Refresh to retry.': 'برای تلاش دوباره صفحه را تازه کنید.',
   'Interactive confirmation required': 'تأیید تعاملی لازم است',
@@ -298,6 +299,7 @@ export function init() {
     language = lang
     const html = document.documentElement
     html.lang = lang
+    document.dispatchEvent(new Event('localechange'))
     html.dir = lang === 'fa' ? 'rtl' : 'ltr'
     for (const n of document.querySelectorAll('[data-i18n]')) n.textContent = t(n.dataset.i18n)
     for (const n of document.querySelectorAll('[data-label]'))

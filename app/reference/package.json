@@ -3,9 +3,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
+    "start": "node bundle.ts && node server.mjs",
     "test": "node --test test.mjs",
-    "check": "node --check server.mjs && node --check public/client.js",
-    "build": "node --check public/client.js && node --check server.mjs"
+    "check": "node node_modules/typescript/bin/tsc --noEmit",
+    "build": "node bundle.ts --check"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "@mantine/core": "9.9.1",
+    "@mantine/form": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "hono": "5.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "zod": "4.6.7"
   }
 }

@@ -5,7 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,15 +22,13 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: npm run feature:check -- "$BASE"
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run verify
       - working-directory: examples/studio
         run: |
           npx playwright install --with-deps chromium
           npm run e2e
           npm audit --omit=dev --audit-level=high
-      - run: npm run e2e --prefix app
-      - run: npm run rehearsal
-      - run: npm run showcase
       - run: |
           sh scripts/image.sh loom-studio:${{ github.sha }}
           sh scripts/smoke.sh loom-studio:${{ github.sha }}

@@ -7,7 +7,12 @@ test('AC-20 both applications translate every static label, prompt and accessibl
     const html = readFileSync(new URL(file, import.meta.url), 'utf8')
     assert.match(html, /<html lang="fa" dir="rtl">/)
     assert.match(html, /name="robots" content="noindex/)
-    for (const [, key] of html.matchAll(/data-(?:i18n|hint|label)="([^"]+)"/g)) {
+    const screen = readFileSync(
+      new URL(file.replace('public/index.html', 'client.tsx'), import.meta.url),
+      'utf8',
+    )
+    assert.match(screen, /data-i18n=/)
+    for (const [, key] of screen.matchAll(/data-(?:i18n|hint|label)="([^"]+)"/g)) {
       assert.ok(Object.hasOwn(catalog, key), key)
       assert.equal(t(key, 'en'), key)
       assert.match(t(key, 'fa'), /[\u0600-\u06ff]/, key)

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "workspace": "npm --prefix app start",
-    "sample": "node app/reference/server.mjs --sample",
+    "sample": "node app/reference/bundle.ts && node app/reference/server.mjs --sample",
     "tracker": "npm --prefix app run tracker",
     "rehearsal": "node app/rehearse.mjs && node app/rollback-test.mjs",
     "feature:check": "node app/policy.mjs",
@@ -15,13 +15,13 @@
     "review": "node scripts/loom.mjs review",
     "approve": "node scripts/loom.mjs approve",
     "gate": "node scripts/loom.mjs gate",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs tests/*.test.ts",
     "demo": "npm --prefix examples/studio start",
     "format": "biome format --write engine scripts tests package.json biome.json",
     "format:check": "biome format engine scripts tests package.json biome.json",
     "lint": "biome lint --diagnostic-level=warn --error-on-warnings engine scripts tests package.json biome.json",
-    "quality": "npm run format:check && npm run lint",
-    "verify": "npm run quality && npm test && node scripts/loom.mjs verify",
+    "quality": "npm run format:check && npm run lint && tsc --noEmit",
+    "verify": "npm run quality && npm test && node scripts/loom.mjs verify && node scripts/acceptance.ts",
     "loom": "node engine/cli.mjs",
     "showcase": "node engine/showcase.mjs",
     "interview": "node scripts/loom.mjs interview"
@@ -29,6 +29,20 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
-    "playwright": "1.66.1"
+    "@hono/node-server": "2.1.13",
+    "@mantine/core": "9.9.1",
+    "@mantine/form": "9.9.1",
+    "@mantine/hooks": "9.9.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "hono": "5.0.3",
+    "playwright": "1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "zod": "4.6.7"
   }
 }

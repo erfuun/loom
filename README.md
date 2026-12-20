@@ -28,13 +28,16 @@ with `npm run loom -- answer ID "Use the second concept because ..."` before
 approving the updated review ID. The recommendation in the approved scope is
 the implementation choice.
 
-After automated checks, the visual review stays in the editor for every real
-provider. Open the printed visual task and its local screenshots, compare both
-languages and all three widths with the approved concept and any previous attempt.
-Record the comparison, findings and proposed or verified fixes in the task's
-`answer.json`. Rerun `npm run loom -- run ID`. Blocking findings enter the
-existing two-repair limit. See `visual-history.json` for the review trail.
-The scripted showcase demonstrates the workflow without human signoff.
+The lead defines runnable journeys before approval. Verification runs the generated
+application in a fresh container per browser, language and viewport. Each journey
+injects a failed write, retries, then reads persisted data independently. Screenshots
+and accessibility results are collected automatically. Drift from an accepted
+reference for the same design blocks the candidate. Inspect `.loom/ID/evidence.json`
+and `visual-history.json` for results. The scripted showcase uses synthetic scope
+approval and deliberately fails its first health check to exercise repair.
+
+See [architecture and verification](docs/reference/verification.md) for the supported
+journey contract, test commands, migration limits and evidence locations.
 
 ## Quick start
 
@@ -42,13 +45,14 @@ Use Linux, Node.js 24, npm, Docker with a running daemon, Git and a signed-in AI
 
 ```sh
 npm ci
+npm ci --prefix app
 npm ci --prefix examples/studio
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run loom -- doctor
 npm start
 ```
 
-On Linux with Chromium installed at /usr/bin/chromium the download is optional. Set CHROMIUM to override its executable. Use the same project ID to resume. Local files are stored in .loom/ID/. The interview and review screens run in the terminal. To work entirely in chat, give your assistant [the shared instructions](AGENTS.md) and [the orchestration skill](.agents/skills/orchestrate/SKILL.md).
+Install all three engines even when CHROMIUM points to a system binary. Use the same project ID to resume. Local files are stored in .loom/ID/. The interview and review screens run in the terminal. To work entirely in chat, give your assistant [the shared instructions](AGENTS.md) and [the orchestration skill](.agents/skills/orchestrate/SKILL.md).
 
 ### Try the class demonstration first
 
@@ -64,7 +68,8 @@ The showcase uses scripted worker responses and an example owner. It intentional
 Run `npm run quality` to check formatting and lint the engine, scripts, tests and
 root configuration. Lint warnings block the check. Use `npm run format` to apply
 formatting locally. Run `npm run verify` before submitting a change. It includes
-quality checks, framework tests, Studio type checks and tests, and the optional app checks.
+quality checks, strict TypeScript, Studio compatibility, browser journeys, the
+generated showcase and the local rollback rehearsal. Docker must be running.
 
 Follow [the contribution guide](CONTRIBUTING.md) for documentation, issues and
 pull requests. GitHub templates are included here and in newly exported projects.

@@ -1,3 +1,5 @@
+import { architecture } from './architecture.ts'
+import { assertMatrix, plan, matrix } from './policy.ts'
 import { writeFileSync, mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { validateCatalog } from './locale-policy.mjs'
@@ -40,10 +42,10 @@ export async function quality(cwd) {
 const dockerfile = `FROM node:24-alpine
 WORKDIR /app
 COPY --chown=node:node . .
-RUN chmod -R u+rwX /app && mkdir /data && chown node:node /data && chown node:node /app
+RUN chmod -R u+rwX /app && chmod +x /app/node_modules/@typescript/typescript-linux-x64/lib/tsc && mkdir /data && chown node:node /data && chown node:node /app
 USER node
 ENV DB_PATH=/data/app.sqlite HOST=0.0.0.0 PORT=3000
-RUN npm run check && npm test && npm run build
+RUN npm run check && node loom-tests.ts && npm run build
 EXPOSE 3000
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"
 CMD ["npm","start"]
@@ -78,18 +80,22 @@ jobs:
           done
           exit 1
       - run: npm install --prefix .github/loom --ignore-scripts --no-save playwright@1.66.1 @axe-core/playwright@4.14.1
-      - run: .github/loom/node_modules/.bin/playwright install --with-deps chromium
+      - run: .github/loom/node_modules/.bin/playwright install --with-deps chromium firefox webkit
       - run: |
+          for engine in chromium firefox webkit; do
+          for task in $(node -p 'require("./tests/journey.json").map(j=>j.id).join(" ")'); do
           for language in fa en; do
             for width in 375 768 1440; do
               id=$(docker run -d --cap-drop=ALL -p 127.0.0.1::3000 candidate)
               trap 'docker rm -f "$id"' EXIT
               url=http://$(docker port "$id" 3000/tcp)
               curl --retry 12 --retry-connrefused --retry-delay 1 -fsS "$url/health"
-              node .github/loom/browser.mjs "$url" "$width" "$language" ${visibility}
+              node .github/loom/browser.mjs "$url" "$width" "$language" ${visibility} "$engine" "$task"
               docker rm -f "$id"
               trap - EXIT
             done
+          done
+          done
           done
       - if: github.event_name == 'workflow_dispatch'
         run: docker save candidate | gzip > image.tar.gz
@@ -106,7 +112,16 @@ export function assemble(files, scope) {
   const visibility = scope.product.locale.visibility
   if (!['public', 'private', 'mixed'].includes(visibility))
     throw Error('Choose public, private or mixed visibility')
+  architecture(files)
+  const scenarios = plan(scope.lead.journeys)
+  if (digest(scenarios) !== digest(plan(JSON.parse(files['tests/journey.json']))))
+    throw Error('Journey changed after approval')
   const manifest = JSON.parse(files['package.json'])
+  if (
+    manifest.scripts.check !== 'node node_modules/typescript/bin/tsc --noEmit' ||
+    manifest.scripts.build !== 'node node_modules/vite/bin/vite.js build web'
+  )
+    throw Error('Require strict tsc and Vite')
   const expected = Object.fromEntries(scope.research.packages.map((p) => [p.name, p.version]))
   for (const key of Object.keys(manifest))
     if (
@@ -134,8 +149,10 @@ export function assemble(files, scope) {
   for (const lane of ['server', 'web', 'tests', 'ops'])
     if (!Object.keys(files).some((path) => path.startsWith(lane + '/')))
       throw Error('Missing ' + lane)
+  if (!/^node --test tests\/[\w./-]+\.ts$/.test(manifest.scripts.test))
+    throw Error('Specify a TypeScript Node test entry')
   const tests = Object.entries(files)
-    .filter(([path]) => path.startsWith('tests/'))
+    .filter(([path]) => path.startsWith('tests/') && path.endsWith('.ts'))
     .map(([, code]) => code)
     .join('\n')
   for (const c of scope.lead.criteria)
@@ -144,6 +161,9 @@ export function assemble(files, scope) {
     ...files,
     ...Object.fromEntries(shared.map((path) => [path, read('../' + path)])),
     'biome.json': config,
+    'loom-tests.ts': read('./blueprint/run.ts'),
+    'tsconfig.json': read('./blueprint/tsconfig.json'),
+    '.github/loom/policy.ts': read('./policy.ts'),
     Dockerfile: dockerfile,
     '.dockerignore': '.git\n.env*\n*.sqlite*\n.github\n',
     '.gitignore': 'node_modules/\n.env*\n*.sqlite*\n',
@@ -200,10 +220,13 @@ export async function verify(root, files, scope) {
     '--no-fund',
     '--no-audit',
     '--libc=musl',
+    '--os=linux',
+    '--cpu=x64',
     '--registry=https://registry.npmjs.org/',
   ]
-  if (!existsSync(lock)) await command('npm', ['install', '--package-lock-only', ...npm], { cwd })
-  await command('npm', ['ci', ...npm], { cwd })
+  if (!existsSync(lock))
+    await command('npm', ['install', '--package-lock-only', ...npm], { cwd, timeout: 600000 })
+  await command('npm', ['ci', ...npm], { cwd, timeout: 600000 })
   const audit = await command('npm', ['audit', '--omit=dev', '--audit-level=high'], { cwd })
   const tag = 'loom-' + digest(root).slice(0, 10) + ':' + digest(source).slice(0, 16)
   const log = await command(
@@ -212,45 +235,38 @@ export async function verify(root, files, scope) {
     { cwd, timeout: 600000, captureErrors: true },
   )
   const image = await command('docker', ['image', 'inspect', '--format', '{{.Id}}', tag])
-  const journey = JSON.parse(files['tests/journey.json'] || '[]')
-  if (
-    !Array.isArray(journey) ||
-    journey.length < 2 ||
-    journey.length > 20 ||
-    journey.at(-1)?.action !== 'text' ||
-    !journey.some((s) => s.action === 'click')
-  )
-    throw Error('Provide tests/journey.json with click and final text assertion')
+  const journeys = plan(scope.lead.journeys)
   const browser = []
   let health
-  for (const lang of ['fa', 'en'])
-    for (const width of [375, 768, 1440]) {
-      const id = await command('docker', [
-        'run',
-        '-d',
-        '--cap-drop=ALL',
-        '--security-opt=no-new-privileges',
-        '-p',
-        '127.0.0.1::3000',
-        image,
-      ])
-      try {
-        health = await smoke(id)
-        const address = await command('docker', ['port', id, '3000/tcp'])
-        browser.push(
-          await browse(
-            'http://' + address,
-            root,
-            journey,
-            width,
-            lang,
-            scope.product.locale.visibility,
-          ),
-        )
-      } finally {
-        await command('docker', ['rm', '-f', id])
-      }
+  for (const { engine, lang, width, test } of matrix(journeys)) {
+    const id = await command('docker', [
+      'run',
+      '-d',
+      '--cap-drop=ALL',
+      '--security-opt=no-new-privileges',
+      '-p',
+      '127.0.0.1::3000',
+      image,
+    ])
+    try {
+      health = await smoke(id)
+      const address = await command('docker', ['port', id, '3000/tcp'])
+      browser.push(
+        await browse(
+          'http://' + address,
+          root,
+          test,
+          width,
+          lang,
+          scope.product.locale.visibility,
+          engine,
+        ),
+      )
+    } finally {
+      await command('docker', ['rm', '-f', id])
     }
+  }
+  assertMatrix(journeys, browser)
   return {
     dir,
     tag,

@@ -12,7 +12,7 @@ A stale version or duplicate name returns 409. An unauthorized edit returns 403.
 
 ## Explore the team board
 
-Run `node server.mjs --sample` and open http://127.0.0.1:14312 for 36 synthetic
+Run `node bundle.ts` then `node server.mjs --sample` and open http://127.0.0.1:14312 for 36 synthetic
 issues in memory. Restart to reset them. No persistent database is seeded by
 this command. Choose Board or List and filter by status. Open a card with Enter,
 choose Edit issue to change its status, and return with Escape.
@@ -22,3 +22,12 @@ Load more extends the visible page. Search text and a status shortcut are
 saved separately. Server-side membership and version checks apply to both views.
 
 Board cards announce the assignee once and include an activity count. The count covers edits and comments.
+
+## Recovery and validation
+
+The service accepts strict JSON objects. A comment uses POST /api/issues/4/comments
+with `{"note":"Review ready"}`. Send an Idempotency-Key on writes and reuse it
+for the same request after an uncertain response. Reusing it for another payload
+returns 409. An invalid body returns 422. The issue and history commit together.
+The interface retains unsent comments by issue until submission or account change.
+Switching accounts clears the previous workspace even when login fails.

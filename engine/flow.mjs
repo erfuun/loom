@@ -1,4 +1,5 @@
-import { archive, verifyCaptures, conceptSheet } from './visual.mjs'
+import { assertMatrix, plan } from './policy.ts'
+import { assess, archive, verifyCaptures, conceptSheet } from './visual.mjs'
 import {
   existsSync,
   mkdirSync,
@@ -222,18 +223,33 @@ export function project(
           state.visualHistory ??= []
           const history = state.visualHistory
           const previous = history.at(-1)
-          if (state.provider !== 'fixture') {
+          if (proof.browser || state.provider !== 'fixture') {
             verifyCaptures(captures)
             if (previous) verifyCaptures(previous.captures)
           }
-          const visual = await job('visual', {
-            design: scope.experience,
+          if (proof.browser) assertMatrix(plan(scope.lead.journeys), proof.browser)
+          const baseline = history.findLast(
+            (r) => r.accepted && r.design === digest(scope.experience),
+          )
+          const visual =
+            state.provider === 'fixture' && !proof.browser
+              ? await job('visual', {
+                  design: scope.experience,
+                  captures,
+                  baseline: previous?.captures ?? 'No previous baseline',
+                  previousFindings: previous?.visual.findings ?? [],
+                  source,
+                })
+              : assess(captures, baseline?.captures)
+          history.push({
+            accepted: !visual.findings.some((f) => f.severity === 'blocking'),
+            design: digest(scope.experience),
+            round: state.round,
+            attempt: state.attempt,
+            visual,
             captures,
-            baseline: previous?.captures ?? 'No previous baseline',
-            previousFindings: previous?.visual.findings ?? [],
             source,
           })
-          history.push({ round: state.round, attempt: state.attempt, visual, captures, source })
           state.visualProof = null
           write(join(root, 'visual-history.json'), history)
           const blockers = visual.findings.filter((f) => f.severity === 'blocking')

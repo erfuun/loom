@@ -211,7 +211,7 @@ test('AC-27 missing or changed captures fail closed', (t) => {
   const path = join(root, 'changed.png')
   writeFileSync(path, 'modified')
   assert.throws(
-    () => verifyCaptures(Array.from({ length: 12 }, () => ({ path, hash: 'old' }))),
+    () => verifyCaptures(Array.from({ length: 36 }, () => ({ path, hash: 'old' }))),
     /Changed screenshot/,
   )
 })

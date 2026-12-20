@@ -3,15 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
-    "tracker": "node reference/server.mjs",
+    "start": "node reference/bundle.ts && node server.mjs",
+    "tracker": "node reference/bundle.ts && node reference/server.mjs",
     "cli": "node cli.mjs",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "lint": "biome lint --error-on-warnings --diagnostic-level=warn .",
     "check": "node build.mjs check",
     "test": "node --test test/*.test.mjs reference/test.mjs",
-    "build": "node build.mjs",
-    "e2e": "node browser.mjs && node console-browser.mjs && node sample-browser.mjs"
+    "build": "node reference/bundle.ts && node build.mjs",
+    "e2e": "node reference/bundle.ts && node browser.mjs && node console-browser.mjs && node sample-browser.mjs && node journeys.ts"
   }
 }

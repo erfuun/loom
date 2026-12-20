@@ -1,3 +1,7 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tracker } from './server.mjs'
@@ -40,4 +44,58 @@ test('AC-14 only the owner can read saved views, concurrent edits cannot overwri
   await call('session', { name: 'Jo' })
   assert.equal((await call('issues/1', { version: 2 }, 'PATCH')).status, 403)
   if (enabled) assert.deepEqual(await (await call('views')).json(), [])
+})
+test('AC-32 failed history insert rolls back and a replay after restart is idempotent', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'thread-'))
+  const file = join(root, 'tracker.sqlite')
+  let server
+  async function connect() {
+    server = tracker(file).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const origin = 'http://127.0.0.1:' + server.address().port
+    const headers = {
+      origin,
+      'x-csrf-token': (await (await fetch(origin + '/api/token')).json()).csrf,
+    }
+    const post = (path, data) =>
+      fetch(origin + '/api/' + path, { method: 'POST', headers, body: JSON.stringify(data) })
+    headers.cookie = (await post('session', { name: 'Ada' })).headers
+      .get('set-cookie')
+      .split(';')[0]
+    headers['idempotency-key'] = 'retry-1'
+    return (data) => post('issues', data)
+  }
+  const stop = () => new Promise((resolve) => server.close(resolve))
+  t.after(async () => {
+    if (server?.listening) await stop()
+    rmSync(root, { recursive: true, force: true })
+  })
+  let save = await connect()
+  const db = new DatabaseSync(file)
+  try {
+    const body = { title: 'Retry', label: 'Task', assignee: 'Sam', priority: 'Medium' }
+    assert.equal((await save({ ...body, actor: 'Jo' })).status, 422)
+    db.exec(
+      "CREATE TRIGGER fail BEFORE INSERT ON history BEGIN SELECT RAISE(ABORT,'broken history'); END",
+    )
+    assert.equal((await save(body)).status, 500)
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM issues').get().n, 4)
+    db.exec('DROP TRIGGER fail')
+    const saved = await (await save(body)).json()
+    assert.equal(saved.id, 5)
+    await stop()
+    save = await connect()
+    assert.deepEqual(await (await save(body)).json(), saved)
+    assert.equal((await save({ ...body, title: 'Other' })).status, 409)
+    assert.deepEqual(
+      db
+        .prepare('SELECT issue,actor FROM history')
+        .all()
+        .map((row) => ({ ...row })),
+      [{ issue: 5, actor: 'Ada' }],
+    )
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM issues').get().n, 5)
+  } finally {
+    db.close()
+  }
 })

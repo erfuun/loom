@@ -1,10 +1,34 @@
+import { required } from './policy.ts'
 import { read, lanes } from './protocol.mjs'
 import { booking, messages } from './booking.mjs'
 const sample = (file) => read('../examples/studio/' + file)
 export const idea = 'A campus radio booth booking service for tomorrow. Local classroom demo only.'
 export const fixture = async (role, input) => {
   const report = { report: sample('design/decisions.md'), questions: [] }
-  const pkg = JSON.parse(sample('package.json'))
+  const versions = JSON.parse(read('../package.json')).devDependencies
+  const dependencies = Object.fromEntries(required.map((name) => [name, versions[name]]))
+  const journeys = [
+    {
+      id: 'AC-1',
+      actor: 'student',
+      initial: 'free tomorrow',
+      read: '/api/slots',
+      write: '/api/bookings',
+      method: 'POST',
+      key: 'slot',
+      field: 'available',
+      from: 'true',
+      to: 'false',
+      prepare: [
+        { action: 'click', selector: '#slots button:first-child', value: 'first available' },
+      ],
+      submit: '#confirm',
+      outcome: '#status',
+      en: 'Reserved for',
+      fa: 'رزرو شد',
+      error: '[role=alert]',
+    },
+  ]
   if (role === 'product') {
     report.locale = {
       calendar: 'Gregorian',
@@ -81,10 +105,11 @@ export const fixture = async (role, input) => {
       ...report,
       report: sample('design/stack.md'),
       sources: ['https://hono.dev/docs/getting-started/nodejs'],
-      packages: Object.entries(pkg.dependencies).map(([name, version]) => ({ name, version })),
+      packages: Object.entries(dependencies).map(([name, version]) => ({ name, version })),
     }
   if (role === 'lead')
     return {
+      journeys,
       spec: sample('design/spec.md'),
       plan: sample('design/plan.md'),
       contract: 'GET /api/slots, POST /api/bookings, GET /health, web/index.html',
@@ -97,45 +122,53 @@ export const fixture = async (role, input) => {
       })),
     }
   const files = {
-    web: { 'web/index.html': booking, 'web/messages.json': JSON.stringify(messages) },
+    web: {
+      'web/main.tsx': read('./blueprint/studio.tsx'),
+      'web/index.html': booking,
+      'web/messages.json': JSON.stringify(messages),
+    },
     server: {
-      'server/api.ts': sample('api.ts'),
+      'server/api.ts':
+        "import {booking} from '../contracts/booking.ts'\n" +
+        sample('api.ts').replace('if(!body ||', 'if(!booking.safeParse(body).success||!body ||'),
       'server/server.ts': sample('server.ts')
-        .replace('./public/', '../web/')
+        .replace('./public/', '../web/dist/')
+        .replace(
+          'import { serve }',
+          "import { serveStatic } from '@hono/node-server/serve-static'\nimport { serve }",
+        )
+        .replace('serve({', "app.use('/assets/*',serveStatic({root:'./web/dist'}))\nserve({")
         .replace(
           "app.get('/',",
           "app.get('/vazirmatn.woff2',c=>c.body(readFileSync(new URL('../web/vazirmatn.woff2',import.meta.url)),200,{'Content-Type':'font/woff2'}))\napp.get('/',",
         ),
     },
     tests: {
-      'tests/journey.json': JSON.stringify([
-        { action: 'click', selector: '#slots button:first-child' },
-        { action: 'click', selector: '#confirm' },
-        { action: 'text', selector: '#status', value: 'Reserved for', fa: 'رزرو شد' },
-      ]),
+      'tests/journey.json': JSON.stringify(journeys),
       'tests/test.ts': sample('test.ts').replace('./api.ts', '../server/api.ts'),
     },
     ops: { 'ops/RUNBOOK.md': sample('design/plan.md') },
     integrate: {
+      'contracts/booking.ts':
+        "import {z} from 'zod'\nexport const booking=z.strictObject({slot:z.string()})\nexport const slots=z.array(booking.extend({available:z.boolean()}))",
       'package.json': JSON.stringify(
         {
           name: 'studio',
           private: true,
           type: 'module',
-          dependencies: pkg.dependencies,
+          dependencies: dependencies,
           scripts: {
-            check: 'node --check server/server.ts && node --check server/api.ts',
+            check: 'node node_modules/typescript/bin/tsc --noEmit',
             test: 'node --test tests/test.ts',
-            build: 'node build.mjs',
+            build: 'node node_modules/vite/bin/vite.js build web',
             start: 'node server/server.ts',
           },
         },
         null,
         2,
       ),
-      'build.mjs':
-        "import {readFileSync,writeFileSync} from 'node:fs';writeFileSync('web/index.html',readFileSync('web/index.html','utf8').trim())",
-      'README.md': 'Run npm ci and npm start with Node 24. Use DB_PATH for persistent storage.',
+      'README.md':
+        'Run npm ci, npm run build and npm start with Node 24. Use DB_PATH for persistent storage.',
     },
   }
   if (role === 'repair')

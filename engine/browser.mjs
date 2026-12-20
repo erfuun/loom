@@ -1,22 +1,40 @@
-import { chromium } from 'playwright'
+import { plan, verifyTransition } from './policy.ts'
+import { chromium, firefox, webkit } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import { validateCatalog } from './locale-policy.mjs'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-export async function browse(url, root, steps, width, lang = 'fa', visibility = 'private') {
+export async function browse(
+  url,
+  root,
+  steps,
+  width,
+  lang = 'fa',
+  visibility = 'private',
+  engine = 'chromium',
+) {
   const executablePath =
     process.env.CHROMIUM ||
     ['/usr/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) =>
       existsSync(p),
     )
-  const browser = await chromium.launch({ executablePath })
+  const browser = await { chromium, firefox, webkit }[engine].launch({
+    executablePath: engine === 'chromium' ? executablePath : undefined,
+  })
+  const test = plan([steps])[0]
+  const key = [engine, lang, width, test.id].join('-')
+  const trace = join(root, key + '-failure.zip')
+  let ctx
   try {
     const context = await browser.newContext({
+      hasTouch: width === 375,
       viewport: { width, height: 820 },
       reducedMotion: 'reduce',
       serviceWorkers: 'block',
       acceptDownloads: false,
     })
+    ctx = context
+    await context.tracing.start({ screenshots: true, snapshots: true })
     await context.route('**/*', (route) =>
       new URL(route.request().url()).origin === url ? route.continue() : route.abort(),
     )
@@ -24,6 +42,14 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(6000)
+    page.on('requestfailed', (r) => {
+      if (!r.failure()?.errorText.match(/ABORTED|cancelled/i))
+        errors.push('Network failure ' + new URL(r.url()).pathname)
+    })
+    page.on('response', (r) => {
+      if (r.status() >= 400 && new URL(r.url()).pathname !== test.write)
+        errors.push('HTTP ' + r.status())
+    })
     await page.goto(url)
     const languages = page.locator('[data-loom-language]:visible')
     await languages.first().waitFor()
@@ -68,8 +94,11 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
         throw Error('Missing localized description, canonical or alternate links')
       if (!hidden && !(await page.request.get(url + '/sitemap.xml', { maxRedirects: 0 })).ok())
         throw Error('Missing sitemap')
-      const path = join(root, lang + '-' + width + '-' + label + '.png')
-      await page.screenshot({ path, fullPage: true })
+      const path = join(root, key + '-' + label + '.png')
+      const options = { fullPage: true, animations: 'disabled', caret: 'hide' }
+      const first = await page.screenshot({ ...options, path })
+      if (!first.equals(await page.screenshot(options)))
+        throw Error('Unstable rendering ' + key + ' ' + label)
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error('Horizontal overflow at ' + width)
       const result = await new AxeBuilder({ page })
@@ -82,6 +111,16 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
         )
       return { path, otherFindings: result.violations.map((v) => v.id) }
     }
+    await page
+      .locator(test.prepare[0]?.selector || test.submit)
+      .first()
+      .waitFor()
+    const read = async () => {
+      const response = await page.request.get(url + test.read, { maxRedirects: 0 })
+      if (!response.ok()) throw Error('Journey read failed')
+      return response.json()
+    }
+    const initial = await read()
     const before = await capture('start')
     await page.keyboard.press('Tab')
     if (
@@ -101,27 +140,82 @@ export async function browse(url, root, steps, width, lang = 'fa', visibility = 
       )
     )
       throw Error('Long animation with reduced motion at ' + width)
-    for (const step of steps) {
+    let chosen
+    for (const step of test.prepare) {
       const target = page.locator(step.selector)
-      if (step.action === 'click') await target.click()
-      else if (step.action === 'fill') await target.fill(step.value)
-      else if (step.action === 'text' && step.value) {
-        const expected = lang === 'fa' ? step.fa : step.value
-        if (!expected) throw Error('Missing ' + lang + ' journey assertion')
-        await target.filter({ hasText: expected }).waitFor({ state: 'visible' })
-      } else throw Error('Unsupported journey action')
+      chosen = (await target.getAttribute('data-loom-key')) ?? chosen
+      if (step.action === 'fill') await target.fill(step.value)
+      else if (width === 375) await target.tap()
+      else await target.click()
     }
+    const submit = page.locator(test.submit)
+    chosen ??= await submit.getAttribute('data-loom-key')
+    if (
+      !chosen ||
+      !initial.some(
+        (row) => String(row[test.key]) === chosen && String(row[test.field]) === test.from,
+      )
+    )
+      throw Error('Missing selected record or wrong precondition')
+    const outcome = page.locator(test.outcome).filter({ hasText: test[lang] })
+    if (await outcome.isVisible()) throw Error('Pre-existing success message')
+    const endpoint = url + test.write
+    let attempts = 0
+    await page.route(endpoint, async (route) => {
+      if (route.request().method() !== test.method) return route.continue()
+      if (++attempts === 1)
+        return route.fulfill({ status: 503, json: { error: 'Temporary failure' } })
+      return route.continue()
+    })
+    await submit.click()
+    await page.locator(test.error).waitFor()
+    if ((await outcome.isVisible()) || JSON.stringify(await read()) !== JSON.stringify(initial))
+      throw Error('Failed write changed data')
+    await submit.focus()
+    await page.keyboard.press('Enter')
+    await outcome.waitFor()
+    const stored = await read()
+    const id = verifyTransition(test, initial, stored)
+    if (chosen !== id || attempts !== 2 || !(await outcome.innerText()).includes(id))
+      throw Error('Wrong item or duplicate submission')
     const after = await capture('finish')
+    await page.reload()
+    await languages.first().waitFor()
+    if (JSON.stringify(stored) !== JSON.stringify(await read()))
+      throw Error('Lost update after reload')
     if (errors.length) throw Error(errors.join('\n').slice(0, 800))
-    return { lang, width, before, after, steps: steps.length }
+    return {
+      key,
+      engine,
+      version: browser.version(),
+      lang,
+      width,
+      before,
+      after,
+      passed: true,
+      id: test.id,
+    }
+  } catch (e) {
+    await ctx?.tracing.stop({ path: trace }).catch(() => {})
+    throw Error(key + ' ' + e.message)
   } finally {
     await browser.close()
   }
 }
 if (import.meta.main) {
-  const [url, width, lang, visibility] = process.argv.slice(2)
+  const [url, width, lang, visibility, engine, id] = process.argv.slice(2)
   mkdirSync('locale-evidence', { recursive: true })
   validateCatalog(JSON.parse(readFileSync('web/messages.json', 'utf8')))
   const steps = JSON.parse(readFileSync('tests/journey.json', 'utf8'))
-  console.log(await browse(url, 'locale-evidence', steps, Number(width), lang, visibility))
+  console.log(
+    await browse(
+      url,
+      'locale-evidence',
+      plan(steps).find((s) => s.id === id),
+      Number(width),
+      lang,
+      visibility,
+      engine,
+    ),
+  )
 }

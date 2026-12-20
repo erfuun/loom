@@ -39,28 +39,28 @@ export function command(
 }
 
 export async function registry(packages) {
-  const evidence = []
   if (packages.length > 35) throw Error('Scope this release to at most 35 direct dependencies')
-  for (const { name, version } of packages) {
-    const response = JSON.parse(
-      await command('npm', [
-        'view',
-        name + '@' + version,
-        'version',
-        'engines',
-        'peerDependencies',
-        'deprecated',
-        'dist-tags.latest',
-        '--json',
-        '--registry=https://registry.npmjs.org/',
-      ]),
-    )
-    const info = Array.isArray(response) ? response[0] : response
-    if (info.version !== version || info.deprecated)
-      throw Error('Unavailable or deprecated ' + name + '@' + version)
-    evidence.push({ name, ...info })
-  }
-  return evidence
+  return Promise.all(
+    packages.map(async ({ name, version }) => {
+      const response = JSON.parse(
+        await command('npm', [
+          'view',
+          name + '@' + version,
+          'version',
+          'engines',
+          'peerDependencies',
+          'deprecated',
+          'dist-tags.latest',
+          '--json',
+          '--registry=https://registry.npmjs.org/',
+        ]),
+      )
+      const info = Array.isArray(response) ? response[0] : response
+      if (info.version !== version || info.deprecated)
+        throw Error('Unavailable or deprecated ' + name + '@' + version)
+      return { name, ...info }
+    }),
+  )
 }
 export const clients = {
   codex: 'codex',

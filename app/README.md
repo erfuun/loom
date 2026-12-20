@@ -2,7 +2,11 @@
 
 Use Node 24 LTS or 26 LTS, npm, Git, GitHub CLI, a running Docker daemon and Chromium.
 From the repository root run `npm ci`, `npm ci --prefix app` and `npm ci --prefix examples/studio`.
-Install the matching Chromium with `npx playwright install chromium` or set CHROMIUM.
+Install browsers with `npx playwright install chromium firefox webkit`. The root
+`npm run verify` command runs the production bundles and requires Docker.
+Use `npm run e2e --prefix app` for a browser-only development check. Review
+`app/test-results/ux/evidence.json` for the browser versions, bundle hashes,
+pending feedback times and before and after captures for each journey.
 Run `npm run workspace` and `npm run tracker` in separate terminals. Open
 http://127.0.0.1:14310 for Loom and http://127.0.0.1:14311 for Thread.
 Use a trusted local machine. There is no public multi-user server login.

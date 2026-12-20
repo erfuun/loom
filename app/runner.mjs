@@ -19,6 +19,13 @@ const sample = fileURLToPath(new URL('./reference/', import.meta.url))
 const read = (path) => readFileSync(join(sample, path), 'utf8')
 const paths = [
   'server.mjs',
+  'tracker.ts',
+  'bundle.ts',
+  'client.tsx',
+  'contracts.ts',
+  'components.tsx',
+  'tsconfig.json',
+  'http.ts',
   'sample.mjs',
   'public/tehran.svg',
   'http.mjs',
@@ -138,6 +145,12 @@ export async function checks(dir, base, output) {
     }
   }
   try {
+    const entries = (await git(dir, 'ls-tree', '-r', '--name-only', head)).split('\n')
+    ensure(
+      paths.every((path) => entries.includes(path)),
+      'LEGACY_CANDIDATE_MIGRATION_REQUIRED',
+      409,
+    )
     for (const path of paths) {
       mkdirSync(dirname(join(root, path)), { recursive: true })
       writeFileSync(
@@ -163,10 +176,30 @@ export async function checks(dir, base, output) {
       const errors = featureGate(diff)
       ensure(!errors.length, errors.join(', '))
     })
-    const manifest = JSON.parse(readFileSync(join(root, 'package.json')))
-    ensure(
-      !Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).length,
-      'UNSUPPORTED_DEPENDENCIES',
+    for (const file of ['package.json', 'package-lock.json', 'tsconfig.json']) {
+      const normalize = (value) => value.replaceAll('\r\n', '\n').trim()
+      ensure(
+        normalize(readFileSync(join(root, file), 'utf8')) === normalize(read(file)),
+        'UNSUPPORTED_DEPENDENCIES',
+      )
+    }
+    const npm =
+      process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
+    await run(
+      process.execPath,
+      [
+        npm,
+        'ci',
+        '--ignore-scripts',
+        '--os=linux',
+        '--cpu=x64',
+        '--libc=musl',
+        '--no-fund',
+        '--no-audit',
+        '--prefer-offline',
+      ],
+      root,
+      180000,
     )
     writeFileSync(join(root, 'Dockerfile'), read('Dockerfile'))
     image = (await docker('build', '--network=none', '-q', root)).split('\n').at(-1)
@@ -175,12 +208,14 @@ export async function checks(dir, base, output) {
       ['syntax', ['run', 'check']],
       ['tests', ['test']],
       ['build', ['run', 'build']],
-      ['audit', ['audit', '--offline', '--audit-level=high']],
     ]) {
       await gate(name, () =>
         docker('run', '--rm', '--network', 'none', ...isolation, image, 'npm', ...args),
       )
     }
+    await gate('audit', () =>
+      run(process.execPath, [npm, 'audit', '--ignore-scripts', '--audit-level=high'], root),
+    )
     await gate('browser', async () => {
       const id = await docker(
         'run',
