@@ -35,6 +35,7 @@ const concept = object({
   fa: str,
   en: str,
   tradeoff: str,
+  mockup: str,
 })
 const review = object({
   verdict: { type: 'string', enum: ['pass', 'repair'] },
@@ -127,7 +128,7 @@ const guidance: Record<string, string> = {
   product:
     'Find consequential ambiguity in the core user journey, permissions, payment, privacy, retention and business invariants. Ask only necessary owner questions, maximum three per round. Explain consequences. Do not infer consent.',
   experience:
-    'Explore exactly three structurally different concepts for the SAME task. Provide named desktop and mobile text wireframes, navigation, meaningful interaction, Persian and English UI copy, typography and a concrete tradeoff for each. Recommend one by exact name based on audience and owner feedback, with observable acceptance checks. Never reuse a house style across unrelated projects. Reject superficial variations before submitting. Design from the primary user task. Specify a memorable visual direction, information hierarchy, responsive behavior, tokens, state transitions, keyboard focus, accessible feedback and a narrow screen sketch. Challenge unnecessary screens and generic dashboard styling. Ask only for consequential branding or behavior choices.',
+    'Explore exactly three structurally different concepts for the SAME task. Provide named desktop and mobile text wireframes, navigation, meaningful interaction, Persian and English UI copy, typography, a concrete tradeoff, and a self-contained static HTML/CSS mockup fragment (no scripts, external URLs, or inline event handlers) in mockup showing each concept palette, layout, hierarchy and key states. Recommend one by exact name based on audience and owner feedback, with observable acceptance checks. Never reuse a house style across unrelated projects. Reject superficial variations before submitting. Design from the primary user task. Specify a memorable visual direction, information hierarchy, responsive behavior, tokens, state transitions, keyboard focus, accessible feedback and a narrow screen sketch. Challenge unnecessary screens and generic dashboard styling. Ask only for consequential branding or behavior choices.',
   research:
     'Use live search. If unavailable, return no sources and ask for a research-capable route or verified sources. Compare two currently supported approaches against the brief. Cite primary sources and dates for compatibility, security, browser support, hosting cost and maintenance. List exact stable direct npm packages including development dependencies. Never invent versions. If fresh evidence is unavailable, raise a question. Do not send private brief text to search.',
   lead: 'Synthesize the reports into a buildable specification. Resolve engineering disagreements. Surface remaining business conflicts as questions. Specify all paths, imports, data shapes, permissions, endpoint status codes, migrations, fixtures, test entry points, precise UI selectors for the core journey and package choices in a shared contract. Use the verified exact versions. Plan vertical slices and give each requirement an AC-N, scenario and executable proof. Set non-goals, costs and rollback. Do not waive missing owner decisions.',
@@ -243,6 +244,8 @@ export function check(role: string, raw: unknown) {
     }
     if (concepts.some((c) => !/[\u0600-\u06ff]/.test(c.fa) || !/[a-z]/i.test(c.en)))
       throw Error('Provide bilingual concept copy')
+    if (concepts.some((c) => /<script\b|<iframe\b|javascript:|on[a-z]+\s*=/i.test(c.mockup ?? '')))
+      throw Error('Unsafe markup in concept mockup')
   }
   if (role === 'lead' && !result.questions.length) {
     for (const j of plan(result.journeys))

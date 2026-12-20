@@ -125,6 +125,7 @@ export function serve(root: URL, api: (route: Route) => unknown) {
         headers: req.headers,
         res,
       })
+      if (result instanceof Response) return result
       return send(
         res.statusCode,
         result,

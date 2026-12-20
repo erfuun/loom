@@ -1,6 +1,7 @@
 import { useState, useEffect, useSyncExternalStore, useRef, type FormEvent } from 'react'
 import type { ProjectDetail, ProjectList } from '../engine/dashboard.ts'
 import { Markdown } from './markdown.tsx'
+import { parseWireframeMockup, type MockupToken, type MockupViewport } from './mockup.ts'
 import { language, digits, stamp } from './reference/public/locale.ts'
 const l = (fa: string, en: string) => (language === 'fa' ? fa : en)
 const label = (k: string) =>
@@ -104,6 +105,161 @@ function next(p: ProjectList['projects'][number]) {
         : p.stage === 'blocked'
           ? l('بازنگری محدوده', 'Revise scope')
           : label('run')
+}
+function renderMockupTokens(tokens: MockupToken[], keyPrefix: string) {
+  return tokens.map((tok, i) => {
+    const key = keyPrefix + '-' + i
+    if (tok.type === 'text') return <span key={key}>{tok.text}</span>
+    if (tok.type === 'input') return <span key={key} className="mInput" aria-hidden="true" />
+    if (tok.type === 'meter') {
+      return (
+        <span key={key} className="mMeter" aria-hidden="true">
+          {Array.from({ length: tok.total }, (_, idx) => (
+            <i key={key + '-d-' + idx} className={idx < tok.filled ? 'mDot on' : 'mDot'} />
+          ))}
+        </span>
+      )
+    }
+    if (tok.type === 'warn')
+      return (
+        <span key={key} className="mBadge mWarn">
+          {tok.text}
+        </span>
+      )
+    if (tok.type === 'out')
+      return (
+        <span key={key} className="mBadge mOut">
+          {tok.text}
+        </span>
+      )
+    if (tok.type === 'search')
+      return (
+        <span key={key} className="mSearch">
+          {tok.text}
+        </span>
+      )
+    if (tok.type === 'cta')
+      return (
+        <span key={key} className="mCta">
+          {tok.text}
+        </span>
+      )
+    return (
+      <span key={key} className="mChip">
+        {tok.text}
+      </span>
+    )
+  })
+}
+function ConceptPreview({
+  projectId,
+  concept,
+}: {
+  projectId: string
+  concept: Record<string, string>
+}) {
+  const [viewport, setViewport] = useState<MockupViewport>('desktop')
+  const [mode, setMode] = useState<'mockup' | 'wireframe'>('mockup')
+  const hasWorkerMockup = Boolean(concept.mockup?.trim())
+  const sketch = (viewport === 'mobile' ? concept.mobile : concept.desktop) || concept.desktop || ''
+  const parsed = !hasWorkerMockup ? parseWireframeMockup(sketch, concept.name || 'Design') : null
+  return (
+    <div className="aiPreview">
+      <div className="aiPreviewBar">
+        <fieldset className="aiSegmented" aria-label={l('نمای صفحه', 'Viewport')}>
+          <button
+            type="button"
+            aria-pressed={viewport === 'desktop'}
+            onClick={() => setViewport('desktop')}
+          >
+            {l('رایانه', 'Desktop')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={viewport === 'mobile'}
+            onClick={() => setViewport('mobile')}
+          >
+            {l('موبایل', 'Mobile')}
+          </button>
+        </fieldset>
+        <fieldset className="aiSegmented" aria-label={l('حالت نمایش', 'Preview mode')}>
+          <button type="button" aria-pressed={mode === 'mockup'} onClick={() => setMode('mockup')}>
+            {l('پیش‌نمایش', 'Mockup')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'wireframe'}
+            onClick={() => setMode('wireframe')}
+          >
+            {l('طرح متنی', 'Wireframe')}
+          </button>
+        </fieldset>
+      </div>
+      {mode === 'mockup' ? (
+        <div className={viewport === 'mobile' ? 'aiDeviceFrame mobile' : 'aiDeviceFrame'}>
+          <div className="aiDeviceChrome" aria-hidden="true">
+            <span className="aiDots">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="aiDeviceTitle">
+              {concept.name} · {viewport === 'mobile' ? '375px' : '1280px'}
+            </span>
+          </div>
+          {hasWorkerMockup ? (
+            <iframe
+              sandbox=""
+              src={
+                '/api/ai/' +
+                encodeURIComponent(projectId) +
+                '/mockup?concept=' +
+                encodeURIComponent(concept.name) +
+                '&lang=' +
+                (language === 'fa' ? 'fa' : 'en')
+              }
+              title={`${concept.name} (${viewport})`}
+              className={viewport === 'mobile' ? 'aiMockupFrame mobile' : 'aiMockupFrame'}
+            />
+          ) : (
+            parsed && (
+              <div className="aiMockupCanvas" dir="ltr">
+                {parsed.caption && <div className="mCaption">{parsed.caption}</div>}
+                {parsed.header.length > 0 && (
+                  <div className="mTop">
+                    {parsed.header.map((row, rIdx) => (
+                      <div key={'h-' + rIdx} className="mTopRow">
+                        {renderMockupTokens(row, 'h-' + rIdx)}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className={parsed.columns.length > 1 ? 'mSplit' : 'mStack'}>
+                  {parsed.columns.map((col, cIdx) => (
+                    <div key={'c-' + cIdx} className={cIdx === 1 ? 'mCol mSide' : 'mCol'}>
+                      {col.map((group, gIdx) => (
+                        <div key={'g-' + cIdx + '-' + gIdx} className="mCard">
+                          {group.map((row, rIdx) => (
+                            <div key={'r-' + cIdx + '-' + gIdx + '-' + rIdx} className="mLine">
+                              {renderMockupTokens(row, 't-' + cIdx + '-' + gIdx + '-' + rIdx)}
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          )}
+        </div>
+      ) : (
+        <pre className="aiWireframe" dir="ltr">
+          <code>{sketch}</code>
+        </pre>
+      )}
+    </div>
+  )
 }
 export function Projects() {
   useSyncExternalStore(subscribe, snapshot)
@@ -362,6 +518,7 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                           <span className="aiRecommended">★ {l('پیشنهادی', 'Recommended')}</span>
                         )}
                       </summary>
+                      <ConceptPreview projectId={id} concept={c} />
                       <dl className="aiConcept">
                         {c[language] && (
                           <div>
@@ -373,26 +530,17 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                         )}
                         {Object.entries({
                           navigation: l('پیمایش', 'Navigation'),
-                          desktop: l('رایانه', 'Desktop'),
-                          mobile: l('موبایل', 'Mobile'),
                           interaction: l('تعامل', 'Interaction'),
                           typography: l('تایپوگرافی', 'Typography'),
                           tradeoff: l('محدودیت', 'Tradeoff'),
                         }).map(([k, name]) => {
                           const value = c[k]
                           if (!value) return null
-                          const wireframe = k === 'desktop' || k === 'mobile'
                           return (
-                            <div key={k} className={wireframe ? 'aiConceptWide' : undefined}>
+                            <div key={k}>
                               <dt>{name}</dt>
-                              <dd dir={wireframe ? 'ltr' : 'auto'}>
-                                {wireframe ? (
-                                  <pre className="aiWireframe" dir="ltr">
-                                    <code>{value}</code>
-                                  </pre>
-                                ) : (
-                                  <Markdown text={value} />
-                                )}
+                              <dd dir="auto">
+                                <Markdown text={value} />
                               </dd>
                             </div>
                           )

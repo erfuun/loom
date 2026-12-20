@@ -131,6 +131,11 @@ export const fixture = async (role: string, input: unknown) => {
         typography,
         fa: 'رزرو استودیو',
         en: 'Book studio',
+        mockup:
+          '<div style="font-family:system-ui,sans-serif;padding:16px;background:#f7f5f0;color:#172121">' +
+          `<header style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid #d7d2c8"><strong>${name}</strong><span style="font-size:12px;background:#e0f2ec;color:#0d5c4e;padding:2px 8px;border-radius:99px">رزرو استودیو · Book studio</span></header>` +
+          `<div style="margin-top:12px;display:grid;grid-template-columns:1.4fr 1fr;gap:12px"><section style="background:#fff;border:1px solid #d7d2c8;border-radius:10px;padding:12px"><div style="font-size:12px;color:#556">${navigation}</div><div style="margin-top:8px;font-weight:600">${interaction}</div></section><aside style="background:#fff;border:1px solid #d7d2c8;border-radius:10px;padding:12px"><div style="font-size:12px;color:#556">${typography}</div><div style="margin-top:10px;background:#0f6d5e;color:#fff;text-align:center;padding:6px 10px;border-radius:8px;font-size:13px">Reserve</div></aside></div>` +
+          '</div>',
       })),
     }
   if (role === 'research')
