@@ -1,7 +1,7 @@
 import { UnstyledButton } from '@mantine/core'
 import { mount } from './reference/components.tsx'
-import { decorate } from './reference/public/ui.js'
-import { start } from './public/client.js'
+import { decorate } from './reference/public/ui.ts'
+import { start } from './public/client.ts'
 function App() {
   return (
     <>

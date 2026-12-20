@@ -9,12 +9,38 @@ metadata and advisory data. The candidate builds without network access.
 ## Generated services
 
 The approved lead contract binds each journey to a numbered acceptance criterion.
-Define an actor, starting state, ordered array read endpoint, stable key, changed
+Define an actor, starting state, array read endpoint, stable key, changed
 field and old and new values. Provide preparation controls, the write endpoint
 and method, submit control, failure selector and a bilingual outcome identifying
-the changed record. Each journey must change one existing record. Flows involving
-creation, deletion or multiple related records need an additional journey adapter
-before this gate can verify them.
+the selected record. Put its stable ID in `data-loom-key` on the preparation or
+submit control. Use an empty `effects` list for a single field update.
+
+### Related records
+
+A single submission can create, change and delete multiple records. The booking
+example changes the selected slot's availability and creates a reservation.
+Its extra assertion in the reviewed journey looks like this.
+
+```json
+{
+  "read": "/api/reservations",
+  "key": "slot",
+  "record": "$selected",
+  "field": "state",
+  "from": "$absent",
+  "to": "booked"
+}
+```
+
+Use one effect per field. The record can be a literal ID or `$selected`.
+Use `$absent` as the old value for an insert or as the new value for deletion.
+For a child with a database-assigned ID, use `$new` as the record and assert
+that its foreign key becomes `$selected`. This requires exactly one new row
+on that read endpoint. Each endpoint returns an array with unique stable keys.
+The engine compares by key, so reordering alone cannot pass as an update.
+An injected failed write must leave every read unchanged. Retry must satisfy
+the full set of effects with no unrelated changes. Reload must preserve all
+results. Split workflows with separate submit actions into separate journeys.
 
 The controller checks static import boundaries and cycles, injects strict TypeScript
 settings and runs the Node test entry, Vite production build and browser verification.
@@ -35,8 +61,10 @@ resolve an unexpected difference.
 The shared HTTP adapter uses Hono. Thread validates request and response shapes
 with Zod, commits activity and issue writes together and replays keyed requests
 from SQLite. The React shells share Mantine form controls and language switching.
-Legacy workflow and list rendering modules still use JavaScript. The strict compiler
-checks the TypeScript modules. The standalone Studio exercise remains a compatibility
+The browser controllers, localized rendering, workflow coordinator, workspace
+service, HTTP controllers and SQLite store use strict TypeScript. Existing
+JavaScript entry points forward to these modules. JavaScript integration
+adapters, command-line tools and compatibility tests remain in the repository. The standalone Studio exercise remains a compatibility
 fixture.
 
 The browser suite exercises isolated synthetic workspaces. The matrix covers Thread

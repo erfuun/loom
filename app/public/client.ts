@@ -1,6 +1,7 @@
-import { Editor, mount } from '../reference/components.tsx'
+import { change, detail, type Change, type HistoryItem, type Run } from '../changes.ts'
+import { Editor, mount, control as $, type Copy } from '../reference/components.tsx'
 import { createElement } from 'react'
-import { icon } from '../reference/public/ui.js'
+import { icon } from '../reference/public/ui.ts'
 import {
   init,
   t,
@@ -10,22 +11,21 @@ import {
   stamp,
   searchKey,
   problem,
-} from '../reference/public/locale.js'
+} from '../reference/public/locale.ts'
 export async function start() {
   init()
-  const $ = (id) => document.getElementById(id)
-  const el = (tag, text = '', cls = '') => {
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text: Copy = '', cls = '') => {
     const n = document.createElement(tag)
     if (['h1', 'p'].includes(tag)) n.dir = 'auto'
     n.className = cls
-    if (['pre', 'code'].includes(tag)) n.textContent = text
+    if (['pre', 'code'].includes(tag)) n.textContent = String(text)
     else if (text !== '') localized(n, text)
     return n
   }
-  const notice = (text) => {
+  const notice = (text: Copy) => {
     localized($('notice'), typeof text === 'function' ? text : () => (text ? problem(text) : ''))
   }
-  const button = (text, fn, cls = '') => {
+  const button = (text: Copy, fn: () => unknown, cls = '') => {
     const b = el('button', text, cls)
     b.type = 'button'
     b.onclick = async () => {
@@ -33,7 +33,7 @@ export async function start() {
       try {
         await fn()
       } catch (e) {
-        notice(e.message)
+        notice(e instanceof Error ? e.message : String(e))
         if ($('dialog').open) $('dialog').close()
       } finally {
         b.disabled = false
@@ -41,7 +41,7 @@ export async function start() {
     }
     return b
   }
-  const panel = (root, title) => {
+  const panel = (root: HTMLElement, title: Copy) => {
     const n = el('section', '', 'panel')
     const heading = el('h2')
     heading.append(
@@ -52,7 +52,7 @@ export async function start() {
     root.append(n)
     return n
   }
-  const details = (title, data) => {
+  const details = (title: string, data: unknown) => {
     const n = el('details')
     n.append(
       el('summary', title),
@@ -61,13 +61,13 @@ export async function start() {
     return n
   }
   const pending = new Map()
-  let csrf,
-    session,
-    issues = [],
+  let csrf: string,
+    session: { writes: boolean; trackerPort: number },
+    issues: Change[] = [],
     selected = '0-42',
     busy = false
   window.onunhandledrejection = (e) => notice(e.reason.message)
-  async function api(path, method = 'GET', body, extra = {}) {
+  async function api(path: string, method = 'GET', body?: unknown, extra = {}) {
     const r = await fetch('/api/' + path, {
       method,
       signal: AbortSignal.timeout(20000),
@@ -78,7 +78,7 @@ export async function start() {
     if (!r.ok) throw Error(x.code)
     return x
   }
-  function open(title) {
+  function open(title: Copy) {
     localized($('heading'), title)
     $('content').removeAttribute('data-localized')
     $('content').replaceChildren()
@@ -86,7 +86,7 @@ export async function start() {
     return $('content')
   }
   $('dismiss').onclick = () => $('dialog').close()
-  async function act(c, action, payload = {}, confirmation) {
+  async function act(c: Change, action: string, payload = {}, confirmation?: string) {
     if (busy) return
     const path = 'changes/' + c.id + '/'
     if (!confirmation && ['publish', 'merge', 'deploy', 'rollback'].includes(action)) {
@@ -149,12 +149,12 @@ export async function start() {
       const b = button(
         '',
         async () => {
-          const visible = selected === c.id && $('title')
+          const visible = selected === c.id && document.getElementById('title')
           selected = c.id
           if (!visible) $('change').replaceChildren()
           document.body.classList.add('open')
           if (!visible) await load()
-          if (selected === c.id) $('title')?.focus()
+          if (selected === c.id) document.getElementById('title')?.focus()
         },
         c.id === selected ? 'selected' : '',
       )
@@ -208,7 +208,7 @@ export async function start() {
       icon: 'rollback',
     },
   ]
-  function eventItem(e) {
+  function eventItem(e: HistoryItem) {
     const item = el('div', '', 'event')
     item.append(
       el('strong', () => t(e.action) + ' · ' + t(e.actor)),
@@ -237,7 +237,7 @@ export async function start() {
     if (Object.keys(e.detail).length) item.append(details('Evidence', e.detail))
     return item
   }
-  function compareRuns(runs) {
+  function compareRuns(runs: Run[]) {
     const box = el('div', '', 'comparison')
     box.append(el('h3', 'Recorded rehearsal'), el('small', 'Separate from this change'))
     const table = el('table')
@@ -269,7 +269,7 @@ export async function start() {
     box.append(table)
     return box
   }
-  function timeline(root, c, stage) {
+  function timeline(root: HTMLElement, c: ReturnType<typeof detail.parse>, stage: number) {
     const track = el('div', '', 'steps')
     const dial = el('div', '', 'dial dial' + stage)
     dial.setAttribute('aria-hidden', 'true')
@@ -280,12 +280,12 @@ export async function start() {
       el('small', phases[stage]?.label || ''),
     )
     dial.append(face)
-    root.querySelector('.hero').append(dial)
+    root.querySelector('.hero')?.append(dial)
     const section = el('section', '', 'panel inspect')
     section.hidden = true
     section.id = 'stage-evidence'
     const close = () => {
-      const active = track.querySelector('[aria-expanded=true]')
+      const active = track.querySelector<HTMLElement>('[aria-expanded=true]')
       active?.setAttribute('aria-expanded', 'false')
       section.hidden = true
       active?.focus()
@@ -330,7 +330,7 @@ export async function start() {
     }
     root.append(track, section)
   }
-  function scope(root, c) {
+  function scope(root: HTMLElement, c: Change) {
     const card = panel(root, 'Scope review')
     card.classList.add('scopeCard')
     if (c.scope) {
@@ -359,13 +359,15 @@ export async function start() {
       'Documentation impact',
       'Risk and rollback',
     ]
-    const fields = ['outcome', 'exclusions', 'criteria', 'docs', 'rollback'].map((name, i) => ({
-      name,
-      label: labels[i],
-      value: c.scope?.[name] ?? '',
-      icon: name,
-      example: !c.scope && c.id === '0-42' ? examples[i] : undefined,
-    }))
+    const fields = (['outcome', 'exclusions', 'criteria', 'docs', 'rollback'] as const).map(
+      (name, i) => ({
+        name,
+        label: labels[i],
+        value: c.scope?.[name] ?? '',
+        icon: name,
+        example: !c.scope && c.id === '0-42' ? examples[i] : undefined,
+      }),
+    )
     dispose = mount(
       form,
       createElement(Editor, { fields, draft: c.id, save: (values) => act(c, 'scope', values) }),
@@ -377,11 +379,11 @@ export async function start() {
     } else card.append(form)
   }
   let generation = 0,
-    dispose
+    dispose: undefined | (() => void)
   async function load() {
     const now = ++generation
     notice('')
-    const list = await api('changes')
+    const list = change.array().parse(await api('changes'))
     if (now !== generation) return
     issues = list
     dispose?.()
@@ -402,7 +404,7 @@ export async function start() {
     }
     selected = row.id
     queue()
-    const c = await api('changes/' + row.id)
+    const c = detail.parse(await api('changes/' + row.id))
     if (now !== generation || c.id !== selected) return
     const top = el('div', '', 'line')
     top.append(
@@ -450,7 +452,7 @@ export async function start() {
       ['merged', 'verified', 'active', 'rolled back'],
     ].findIndex((a) => a.includes(c.state))
     timeline(root, c, stage)
-    const actions = {
+    const actions: Record<string, string[]> = {
       scoped: ['Approve scope', 'approve'],
       approved: ['Create worktree', 'start'],
       implementing: ['Run checks', 'check'],
@@ -513,7 +515,7 @@ export async function start() {
     if (c.state === 'blocked')
       root.append(el('p', 'Repair limit reached. Review the failures and revise the scope.', 'bad'))
     if (c.checks.length) {
-      const card = panel(root, () => t('Checks') + ' · ⁦' + c.head.slice(0, 9) + '⁩')
+      const card = panel(root, () => t('Checks') + ' · ⁦' + (c.head ?? '').slice(0, 9) + '⁩')
       for (const g of c.checks) {
         const line = el('div', '', 'line')
         line.append(
@@ -569,7 +571,7 @@ export async function start() {
   $('repo').onchange = load
   $('import').onclick = () =>
     listRemote().catch((e) => {
-      localized($('content'), () => problem(e.message))
+      localized($('content'), () => problem(e instanceof Error ? e.message : String(e)))
     })
   try {
     csrf = (await api('token')).csrf
@@ -579,6 +581,6 @@ export async function start() {
       $('repo').add(localized(new Option('', r.id), () => (r.id ? r.name : t(r.name))))
     await load()
   } catch (e) {
-    notice(e.message)
+    notice(e instanceof Error ? e.message : String(e))
   }
 }

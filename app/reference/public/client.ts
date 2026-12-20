@@ -1,11 +1,12 @@
+import type { Issue, Board, Detail, View } from '../contracts.ts'
+type Field = [string, string, string[]?]
 import { contract } from '../contracts.ts'
-import { Editor, mount } from '../components.tsx'
+import { Editor, mount, control as $, type Copy } from '../components.tsx'
 import { createElement } from 'react'
-import { icon } from './ui.js'
-import { init, language, t, bind, localized, digits, stamp, problem } from './locale.js'
+import { icon } from './ui.ts'
+import { init, language, t, bind, localized, digits, stamp, problem } from './locale.ts'
 export async function start() {
   init()
-  const $ = (id) => document.getElementById(id)
   localized($('today'), () => {
     const date = new Date()
     const formatter = new Intl.DateTimeFormat(
@@ -17,18 +18,18 @@ export async function start() {
     return parts.weekday + '، ' + parts.day + ' ' + parts.month + ' ' + parts.year
   })
   let filter = '',
-    board,
+    board: boolean | undefined,
     limit = 100
   const statuses = ['Open', 'In progress', 'In review', 'Done']
-  const titleOf = (r) =>
+  const titleOf = (r: Issue) =>
     language === 'fa' && r.titleFa ? r.titleFa : r.id <= 4 ? t(r.title) : r.title
-  function mode(active) {
+  function mode(active: boolean) {
     board = active
     document.body.classList.toggle('board', active)
     $('grid').setAttribute('aria-pressed', String(active))
     $('lines').setAttribute('aria-pressed', String(!active))
     if (active) $('drawer').append($('detail'))
-    else document.querySelector('.columns').append($('detail'))
+    else document.querySelector('.columns')?.append($('detail'))
   }
   $('grid').onclick = () => {
     mode(true)
@@ -44,21 +45,21 @@ export async function start() {
   }
   $('return').onclick = () => $('drawer').close()
   $('drawer').onclose = () => {
-    ;(document.querySelector('.row.active') || $('grid')).focus()
+    ;(document.querySelector<HTMLElement>('.row.active') || $('grid')).focus()
   }
-  $('locale').onclick = () => document.querySelector('header .switch').click()
+  $('locale').onclick = () => document.querySelector<HTMLElement>('header .switch')?.click()
   localized($('locale'), () => (language === 'fa' ? 'English' : 'فارسی'))
   function reset() {
     filter = ''
     limit = 100
   }
 
-  function badge(text, cls) {
+  function badge(text: Copy, cls: string) {
     const node = el('span', text)
     node.className = cls
     return node
   }
-  function avatar(name) {
+  function avatar(name: string) {
     const a = badge(() => name[0], 'avatar')
     a.dataset.name = name
     a.title = name
@@ -66,29 +67,29 @@ export async function start() {
     else a.setAttribute('aria-label', name)
     return a
   }
-  function status(r) {
+  function status(r: Issue) {
     return badge(r.status, 'state ' + r.status.replace(' ', ''))
   }
   const tokens = new Map(),
     drafts = new Map()
   let identified = false
-  let csrf
-  let current,
-    selected,
+  let csrf: string
+  let current: Board | undefined,
+    selected: number | undefined,
     seq = 0
-  function el(tag, text) {
+  function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: Copy) {
     const e = document.createElement(tag)
     if (['h2', 'strong'].includes(tag)) e.dir = 'auto'
     if (text) localized(e, text)
     return e
   }
-  function button(text, action) {
+  function button(text: Copy, action: () => unknown) {
     const b = el('button', text)
     b.type = 'button'
     b.onclick = action
     return b
   }
-  async function api(path, method = 'GET', body) {
+  async function api<T = unknown>(path: string, method = 'GET', body?: unknown): Promise<T> {
     const [input, output] = contract(path, method)
     if (!input.safeParse(body ?? {}).success) throw Error('INVALID_TEXT')
     const key = JSON.stringify([path, method, body])
@@ -106,25 +107,29 @@ export async function start() {
     if (!r.ok) throw Error(x.code)
     const result = output.parse(x)
     tokens.delete(key)
-    return result
+    return result as T
   }
   window.onunhandledrejection = (e) => {
     localized($('message'), () => problem(e.reason.message))
   }
-  function field(root, key, value, options) {
+  function field(root: HTMLElement, key: string, value: string) {
     const label = el('label', '')
     label.append(el('span', key[0].toUpperCase() + key.slice(1)))
-    const node = el(options ? 'select' : 'input', '')
-    for (const v of options || []) node.add(localized(new Option('', v), v))
-    if (!options) node.dir = 'auto'
+    const node = el('input')
+    node.dir = 'auto'
     node.name = key
     node.value = value
     node.required = true
     label.append(node)
     root.append(label)
+    return node
   }
-  let dispose
-  function edit(title, fields, save) {
+  let dispose: undefined | (() => void)
+  function edit(
+    title: string,
+    fields: Field[],
+    save: (values: Record<string, string>) => Promise<unknown>,
+  ) {
     localized($('heading'), title)
     dispose?.()
     const dialog = $('dialog')
@@ -155,14 +160,17 @@ export async function start() {
     }
     dialog.showModal()
   }
-  const attrs = (r) => [
-    ['priority', r.priority || 'Medium', ['High', 'Medium', 'Low']],
-    ['label', r.label || 'Feature'],
-    ['assignee', r.assignee || current.user, current.members],
-  ]
+  const attrs = (r: Partial<Issue>): Field[] => {
+    if (!current) throw Error('LOGIN_REQUIRED')
+    return [
+      ['priority', r.priority || 'Medium', ['High', 'Medium', 'Low']],
+      ['label', r.label || 'Feature'],
+      ['assignee', r.assignee || current.user, current.members],
+    ]
+  }
   $('add').onclick = () =>
     edit('New issue', [['title', ''], ...attrs({})], async (b) => {
-      selected = (await api('issues', 'POST', b)).id
+      selected = (await api<Issue>('issues', 'POST', b)).id
       $('q').value = ''
       reset()
     })
@@ -180,7 +188,7 @@ export async function start() {
     const n = ++seq
     const url =
       'issues?q=' + encodeURIComponent($('q').value) + '&status=' + encodeURIComponent(filter)
-    const data = await api(url)
+    const data = await api<Board>(url)
     if (n !== seq) return
     if (data.user !== $('user').value) {
       identified = false
@@ -192,11 +200,11 @@ export async function start() {
     const matches = filter ? data.counts[filter] || 0 : total
     const rows = data.rows
     for (let offset = 100; offset < Math.min(limit, matches); offset += 100) {
-      const page = await api(url + '&offset=' + offset)
+      const page = await api<Board>(url + '&offset=' + offset)
       if (n !== seq) return
       rows.push(...page.rows)
     }
-    const views = data.enabled ? await api('views') : []
+    const views = data.enabled ? await api<View[]>('views') : []
     if (n !== seq) return
     $('more').hidden = matches <= rows.length
     const done = data.counts.Done || 0
@@ -219,7 +227,9 @@ export async function start() {
         limit = 100
         filter = key
         await refresh()
-        $('filters').querySelector('[aria-pressed=true]')?.focus({ preventScroll: true })
+        $('filters')
+          .querySelector<HTMLElement>('[aria-pressed=true]')
+          ?.focus({ preventScroll: true })
       })
       b.setAttribute('aria-pressed', String(filter === key))
       const count = key ? data.counts[key] || 0 : total
@@ -326,7 +336,7 @@ export async function start() {
           node.textContent = digits(r.activity)
           node.setAttribute('aria-label', t('Activity') + ' ' + digits(r.activity))
         })
-        top.append(meta.firstChild, meta.lastChild)
+        top.append(meta.firstChild ?? '', meta.lastChild ?? '')
         foot.append(
           avatar(r.assignee),
           badge(() => r.assignee, ''),
@@ -334,7 +344,7 @@ export async function start() {
           conversation,
           priority,
         )
-        row.replaceChildren(top, copy.firstChild, foot)
+        row.replaceChildren(top, copy.firstChild ?? '', foot)
         if (r.titleFa && [36, 35, 31, 28].includes(r.id))
           row.prepend(badge('', 'preview art' + r.id))
       }
@@ -345,7 +355,7 @@ export async function start() {
       localized($('message'), 'No matching issues.')
       return
     }
-    const r = await api('issues/' + selected)
+    const r = await api<Detail>('issues/' + selected)
     if (n !== seq) return
     const d = $('detail')
     d.tabIndex = -1
@@ -378,7 +388,7 @@ export async function start() {
       ['Priority', badge(r.priority, r.priority), 'priority'],
       ['Assignee', badge(() => r.assignee, ''), 'person'],
       ['Label', badge(() => (r.id <= 4 || r.titleFa ? t(r.label) : r.label), 'tag'), 'tag'],
-    ]) {
+    ] as const) {
       const property = el('div')
       property.append(icon(key), el('small', name), value)
       props.append(property)
@@ -409,9 +419,9 @@ export async function start() {
       d.append(block)
     }
     const form = el('form', '')
-    field(form, 'comment', drafts.get(r.id) ?? '')
-    form.oninput = () => drafts.set(r.id, form.elements.comment.value)
-    bind(form.elements.comment, (n) => {
+    const comment = field(form, 'comment', drafts.get(r.id) ?? '')
+    form.oninput = () => drafts.set(r.id, comment.value)
+    bind(comment, (n) => {
       n.placeholder = t('Write a comment…')
     })
     const post = el('button', 'Post comment')
@@ -423,14 +433,17 @@ export async function start() {
       post.disabled = true
       form.setAttribute('aria-busy', 'true')
       localized(post, 'Saving…')
-      const owner = current.user
+      const owner = data.user
       try {
-        await api('issues/' + r.id + '/comments', 'POST', { note: form.elements.comment.value })
+        await api('issues/' + r.id + '/comments', 'POST', { note: comment.value })
         if (owner !== current?.user) return
         drafts.delete(r.id)
         await refresh()
       } catch (error) {
-        if (owner === current?.user) localized($('message'), () => problem(error.message))
+        if (owner === current?.user)
+          localized($('message'), () =>
+            problem(error instanceof Error ? error.message : String(error)),
+          )
       } finally {
         form.setAttribute('aria-busy', 'false')
         localized(post, 'Post comment')
@@ -454,7 +467,7 @@ export async function start() {
     $('drawer').close()
     ++seq
     current = undefined
-    selected = null
+    selected = undefined
     $('add').disabled = true
     $('save').hidden = true
     drafts.clear()
@@ -463,7 +476,7 @@ export async function start() {
     reset()
     for (const id of ['views', 'team', 'detail', 'list', 'filters']) $(id).replaceChildren()
   }
-  $('user').onchange = async () => {
+  const login = async () => {
     clearIdentity()
     $('user').disabled = true
     try {
@@ -471,19 +484,20 @@ export async function start() {
       identified = true
       $('q').disabled = false
     } catch (error) {
-      localized($('message'), () => problem(error.message))
+      localized($('message'), () => problem(error instanceof Error ? error.message : String(error)))
       return
     } finally {
       $('user').disabled = false
     }
-    selected = null
+    selected = undefined
     limit = 100
     await refresh()
   }
   try {
     csrf = (await (await fetch('/api/token')).json()).csrf
-    await $('user').onchange()
+    $('user').onchange = login
+    await login()
   } catch (e) {
-    localized($('message'), () => problem(e.message))
+    localized($('message'), () => problem(e instanceof Error ? e.message : String(e)))
   }
 }

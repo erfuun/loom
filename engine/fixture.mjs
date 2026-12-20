@@ -19,6 +19,16 @@ export const fixture = async (role, input) => {
       field: 'available',
       from: 'true',
       to: 'false',
+      effects: [
+        {
+          read: '/api/reservations',
+          key: 'slot',
+          record: '$selected',
+          field: 'state',
+          from: '$absent',
+          to: 'booked',
+        },
+      ],
       prepare: [
         { action: 'click', selector: '#slots button:first-child', value: 'first available' },
       ],
@@ -112,7 +122,8 @@ export const fixture = async (role, input) => {
       journeys,
       spec: sample('design/spec.md'),
       plan: sample('design/plan.md'),
-      contract: 'GET /api/slots, POST /api/bookings, GET /health, web/index.html',
+      contract:
+        'GET /api/slots, GET /api/reservations, POST /api/bookings, GET /health, web/index.html',
       risks: 'Anonymous reservations for demonstration only.',
       questions: [],
       criteria: ['Unique time', 'Reject invalid input', 'UTC rollover'].map((scenario, i) => ({
@@ -130,7 +141,12 @@ export const fixture = async (role, input) => {
     server: {
       'server/api.ts':
         "import {booking} from '../contracts/booking.ts'\n" +
-        sample('api.ts').replace('if(!body ||', 'if(!booking.safeParse(body).success||!body ||'),
+        sample('api.ts')
+          .replace(
+            "app.get('/api/slots'",
+            "app.get('/api/reservations',c=>c.json(db.prepare(\"SELECT slot,'booked' AS state FROM sessions\").all()))\napp.get('/api/slots'",
+          )
+          .replace('if(!body ||', 'if(!booking.safeParse(body).success||!body ||'),
       'server/server.ts': sample('server.ts')
         .replace('./public/', '../web/dist/')
         .replace(

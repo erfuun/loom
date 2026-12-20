@@ -12,5 +12,5 @@
     "erasableSyntaxOnly": true,
     "allowJs": true
   },
-  "include": ["*.ts", "*.tsx"]
+  "include": ["*.ts", "*.tsx", "public/*.ts"]
 }

@@ -1,4 +1,4 @@
-export function searchKey(text) {
+export function searchKey(text: unknown) {
   return String(text)
     .normalize('NFC')
     .toLowerCase()
@@ -8,7 +8,7 @@ export function searchKey(text) {
     .replace(/[\s\u200c]+/gu, '')
 }
 export let language = 'fa'
-export function digits(v, lang = language) {
+export function digits(v: unknown, lang = language) {
   return lang === 'fa' ? String(v).replace(/\d/g, (c) => '۰۱۲۳۴۵۶۷۸۹'[Number(c)]) : String(v)
 }
 const dates = Object.fromEntries(
@@ -20,11 +20,11 @@ const dates = Object.fromEntries(
     ),
   ]),
 )
-export function stamp(value, lang = language) {
+export function stamp(value: string | number, lang = language) {
   const d = new Date(value)
   return value == null || !Number.isFinite(d.getTime()) ? '—' : dates[lang].format(d)
 }
-export const catalog = {
+export const catalog: Record<string, string> = {
   'Recorded rehearsal': 'گزارش تمرین ثبت‌شده',
   'Separate from this change': 'نتایج تمرین محلی، مستقل از وضعیت این درخواست',
   Baseline: 'نسخهٔ پایه',
@@ -244,7 +244,7 @@ export const catalog = {
   'Check failed': 'آزمون ناموفق بود',
   'Skipped because browser check failed': 'به دلیل خطای آزمون مرورگر اجرا نشد',
 }
-const errors = {
+const errors: Record<string, string[]> = {
   DUPLICATE_NAME: ['This name is already in use.', 'این نام قبلاً استفاده شده است.'],
   INVALID_TEXT: ['Enter valid text.', 'متن معتبر وارد کنید.'],
   INVALID_OPTION: ['Select a valid option.', 'یک گزینهٔ معتبر انتخاب کنید.'],
@@ -266,10 +266,10 @@ const errors = {
     'نسخهٔ سازگاری وجود ندارد یا دلیل وارد نشده است.',
   ],
 }
-export function t(key, lang = language) {
+export function t(key = '', lang = language) {
   return lang === 'fa' && Object.hasOwn(catalog, key) ? catalog[key] : key
 }
-export function problem(code, lang = language) {
+export function problem(code = '', lang = language) {
   if (code?.startsWith('REQUIRED ')) return t('Review required fields.', lang)
   const pair = errors[code]
   if (Array.isArray(pair)) return pair[lang === 'fa' ? 1 : 0]
@@ -281,37 +281,42 @@ export function problem(code, lang = language) {
     t('Refresh to retry.', lang)
   )
 }
-export function bind(node, render) {
-  node.renderLocale = render
+const renders = new WeakMap<HTMLElement, () => void>()
+export function bind<T extends HTMLElement>(node: T, render: (node: T) => void) {
+  renders.set(node, () => render(node))
   node.dataset.localized = ''
   render(node)
   return node
 }
-export function localized(node, key) {
+export function localized<T extends HTMLElement>(node: T, key: string | (() => string)) {
   return bind(node, (n) => {
     n.textContent = typeof key === 'function' ? key() : t(key)
   })
 }
 export function init() {
-  const apply = (lang) => {
-    for (const input of document.querySelectorAll('input,textarea,select'))
+  const apply = (lang: string) => {
+    for (const input of document.querySelectorAll<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >('input,textarea,select'))
       input.setCustomValidity('')
     language = lang
     const html = document.documentElement
     html.lang = lang
     document.dispatchEvent(new Event('localechange'))
     html.dir = lang === 'fa' ? 'rtl' : 'ltr'
-    for (const n of document.querySelectorAll('[data-i18n]')) n.textContent = t(n.dataset.i18n)
-    for (const n of document.querySelectorAll('[data-label]'))
+    for (const n of document.querySelectorAll<HTMLElement>('[data-i18n]'))
+      n.textContent = t(n.dataset.i18n)
+    for (const n of document.querySelectorAll<HTMLElement>('[data-label]'))
       n.setAttribute('aria-label', t(n.dataset.label))
-    for (const n of document.querySelectorAll('[data-hint]')) n.placeholder = t(n.dataset.hint)
-    for (const n of document.querySelectorAll('[data-localized]')) n.renderLocale(n)
-    for (const b of document.querySelectorAll('.switch')) {
+    for (const n of document.querySelectorAll<HTMLInputElement>('[data-hint]'))
+      n.placeholder = t(n.dataset.hint)
+    for (const n of document.querySelectorAll<HTMLElement>('[data-localized]')) renders.get(n)?.()
+    for (const b of document.querySelectorAll<HTMLElement>('.switch')) {
       b.textContent = lang === 'fa' ? 'English' : 'فارسی'
       b.lang = lang === 'fa' ? 'en' : 'fa'
     }
   }
-  for (const b of document.querySelectorAll('.switch'))
+  for (const b of document.querySelectorAll<HTMLElement>('.switch'))
     b.onclick = () => {
       const next = language === 'fa' ? 'en' : 'fa'
       localStorage.setItem('language', next)
@@ -320,11 +325,17 @@ export function init() {
   document.addEventListener(
     'invalid',
     (event) => {
-      if (event.target.validity.valueMissing)
-        event.target.setCustomValidity(t('Complete this field.'))
+      if (
+        event.target instanceof HTMLElement &&
+        'validity' in event.target &&
+        (event.target as HTMLInputElement).validity.valueMissing
+      )
+        (event.target as HTMLInputElement).setCustomValidity(t('Complete this field.'))
     },
     true,
   )
-  document.addEventListener('input', (event) => event.target.setCustomValidity?.(''))
+  document.addEventListener('input', (event) =>
+    (event.target as HTMLInputElement).setCustomValidity?.(''),
+  )
   apply(localStorage.getItem('language') === 'en' ? 'en' : 'fa')
 }

@@ -24,16 +24,17 @@ export const paths = {
   priority: 'M5 18v-4m7 4V9m7 9V4',
   person: 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21a8 7 0 0 1 16 0',
 }
-export function icon(key) {
+export function icon(key: string) {
   const ns = 'http://www.w3.org/2000/svg'
   const svg = document.createElementNS(ns, 'svg')
   svg.setAttribute('viewBox', '0 0 24 24')
   svg.setAttribute('aria-hidden', 'true')
   const path = document.createElementNS(ns, 'path')
-  path.setAttribute('d', paths[key])
+  path.setAttribute('d', paths[key as keyof typeof paths] ?? '')
   svg.append(path)
   return svg
 }
 export function decorate() {
-  for (const node of document.querySelectorAll('[data-icon]')) node.prepend(icon(node.dataset.icon))
+  for (const node of document.querySelectorAll('[data-icon]'))
+    node.prepend(icon(node.getAttribute('data-icon') ?? ''))
 }

@@ -71,3 +71,15 @@ export function contract(path: string, method: string): [z.ZodType, z.ZodType] {
       return [empty, empty]
   }
 }
+
+export type Issue = z.infer<typeof issue>
+export type Board = {
+  user: string
+  members: string[]
+  enabled: boolean
+  sample: boolean
+  counts: Record<string, number>
+  rows: (Issue & { activity: number })[]
+}
+export type Detail = Issue & { history: z.infer<typeof history>[] }
+export type View = z.infer<typeof view>

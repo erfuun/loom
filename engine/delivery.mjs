@@ -3,7 +3,7 @@ import { assertMatrix, plan, matrix } from './policy.ts'
 import { writeFileSync, mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { validateCatalog } from './locale-policy.mjs'
-import { browse } from './browser.mjs'
+import { browse } from './browser.ts'
 import { command } from './worker.mjs'
 import { digest, read } from './protocol.mjs'
 import { fileURLToPath } from 'node:url'
@@ -90,7 +90,7 @@ jobs:
               trap 'docker rm -f "$id"' EXIT
               url=http://$(docker port "$id" 3000/tcp)
               curl --retry 12 --retry-connrefused --retry-delay 1 -fsS "$url/health"
-              node .github/loom/browser.mjs "$url" "$width" "$language" ${visibility} "$engine" "$task"
+              node .github/loom/browser.ts "$url" "$width" "$language" ${visibility} "$engine" "$task"
               docker rm -f "$id"
               trap - EXIT
             done
@@ -168,7 +168,7 @@ export function assemble(files, scope) {
     '.dockerignore': '.git\n.env*\n*.sqlite*\n.github\n',
     '.gitignore': 'node_modules/\n.env*\n*.sqlite*\n',
     '.github/workflows/verify.yml': ci(visibility),
-    '.github/loom/browser.mjs': read('./browser.mjs'),
+    '.github/loom/browser.ts': read('./browser.ts'),
     '.github/loom/locale-policy.mjs': read('./locale-policy.mjs'),
     'loom-locale.mjs': read('./locale-policy.mjs'),
     'web/vazirmatn.woff2': readFileSync(

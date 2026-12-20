@@ -1,30 +1,33 @@
-import { plan, verifyTransition } from './policy.ts'
+import { plan, verifyEffects, reads, unchanged } from './policy.ts'
 import { chromium, firefox, webkit } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
 import { validateCatalog } from './locale-policy.mjs'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 export async function browse(
-  url,
-  root,
-  steps,
-  width,
+  url: string,
+  root: string,
+  steps: unknown,
+  width: number,
   lang = 'fa',
   visibility = 'private',
-  engine = 'chromium',
+  engine: string = 'chromium',
 ) {
   const executablePath =
     process.env.CHROMIUM ||
     ['/usr/bin/chromium', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((p) =>
       existsSync(p),
     )
+  if (engine !== 'chromium' && engine !== 'firefox' && engine !== 'webkit')
+    throw Error('Unknown engine')
+  if (lang !== 'fa' && lang !== 'en') throw Error('Unknown language')
   const browser = await { chromium, firefox, webkit }[engine].launch({
     executablePath: engine === 'chromium' ? executablePath : undefined,
   })
   const test = plan([steps])[0]
   const key = [engine, lang, width, test.id].join('-')
   const trace = join(root, key + '-failure.zip')
-  let ctx
+  let ctx: import('playwright').BrowserContext | undefined
   try {
     const context = await browser.newContext({
       hasTouch: width === 375,
@@ -39,7 +42,7 @@ export async function browse(
       new URL(route.request().url()).origin === url ? route.continue() : route.abort(),
     )
     const page = await context.newPage()
-    const errors = []
+    const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(6000)
     page.on('requestfailed', (r) => {
@@ -57,7 +60,7 @@ export async function browse(
     const direction = lang === 'fa' ? 'rtl' : 'ltr'
     await page.locator('html[lang="' + lang + '"][dir="' + direction + '"]').waitFor()
     if (lang === 'en') await page.reload()
-    const capture = async (label) => {
+    const capture = async (label: string) => {
       await page.locator('html[lang="' + lang + '"][dir="' + direction + '"]').waitFor()
       await languages.first().waitFor()
       const meta = await page.evaluate(async () => {
@@ -67,11 +70,13 @@ export async function browse(
           fonts: [...document.fonts].some(
             (f) => f.status === 'loaded' && f.family.includes('Vazirmatn'),
           ),
-          robots: document.querySelector('meta[name=robots]')?.content || '',
-          description: document.querySelector('meta[name=description]')?.content,
-          canonical: document.querySelector('link[rel=canonical]')?.href,
+          robots: document.querySelector<HTMLMetaElement>('meta[name=robots]')?.content || '',
+          description: document.querySelector<HTMLMetaElement>('meta[name=description]')?.content,
+          canonical: document.querySelector<HTMLLinkElement>('link[rel=canonical]')?.href,
           links: ['fa', 'en'].map(
-            (v) => document.querySelector('link[rel=alternate][hreflang="' + v + '"]')?.href,
+            (v) =>
+              document.querySelector<HTMLLinkElement>('link[rel=alternate][hreflang="' + v + '"]')
+                ?.href,
           ),
         }
       })
@@ -95,7 +100,7 @@ export async function browse(
       if (!hidden && !(await page.request.get(url + '/sitemap.xml', { maxRedirects: 0 })).ok())
         throw Error('Missing sitemap')
       const path = join(root, key + '-' + label + '.png')
-      const options = { fullPage: true, animations: 'disabled', caret: 'hide' }
+      const options = { fullPage: true, animations: 'disabled', caret: 'hide' } as const
       const first = await page.screenshot({ ...options, path })
       if (!first.equals(await page.screenshot(options)))
         throw Error('Unstable rendering ' + key + ' ' + label)
@@ -104,7 +109,9 @@ export async function browse(
       const result = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()
-      const severe = result.violations.filter((v) => ['critical', 'serious'].includes(v.impact))
+      const severe = result.violations.filter((v) =>
+        ['critical', 'serious'].includes(v.impact ?? ''),
+      )
       if (severe.length)
         throw Error(
           'Accessibility failed ' + JSON.stringify(severe.map((v) => [v.id, v.nodes[0].target])),
@@ -115,11 +122,16 @@ export async function browse(
       .locator(test.prepare[0]?.selector || test.submit)
       .first()
       .waitFor()
-    const read = async () => {
-      const response = await page.request.get(url + test.read, { maxRedirects: 0 })
-      if (!response.ok()) throw Error('Journey read failed')
-      return response.json()
-    }
+    const read = async () =>
+      Object.fromEntries(
+        await Promise.all(
+          reads(test).map(async (path) => {
+            const response = await page.request.get(url + path, { maxRedirects: 0 })
+            if (!response.ok()) throw Error('Journey read failed')
+            return [path, await response.json()] as const
+          }),
+        ),
+      )
     const initial = await read()
     const before = await capture('start')
     await page.keyboard.press('Tab')
@@ -136,11 +148,13 @@ export async function browse(
       await page.evaluate(() =>
         document
           .getAnimations()
-          .some((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime > 500),
+          .some(
+            (a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) > 500,
+          ),
       )
     )
       throw Error('Long animation with reduced motion at ' + width)
-    let chosen
+    let chosen: string | null | undefined
     for (const step of test.prepare) {
       const target = page.locator(step.selector)
       chosen = (await target.getAttribute('data-loom-key')) ?? chosen
@@ -150,13 +164,8 @@ export async function browse(
     }
     const submit = page.locator(test.submit)
     chosen ??= await submit.getAttribute('data-loom-key')
-    if (
-      !chosen ||
-      !initial.some(
-        (row) => String(row[test.key]) === chosen && String(row[test.field]) === test.from,
-      )
-    )
-      throw Error('Missing selected record or wrong precondition')
+    if (!chosen) throw Error('Missing selection')
+    verifyEffects(test, initial, chosen)
     const outcome = page.locator(test.outcome).filter({ hasText: test[lang] })
     if (await outcome.isVisible()) throw Error('Pre-existing success message')
     const endpoint = url + test.write
@@ -169,20 +178,19 @@ export async function browse(
     })
     await submit.click()
     await page.locator(test.error).waitFor()
-    if ((await outcome.isVisible()) || JSON.stringify(await read()) !== JSON.stringify(initial))
+    if ((await outcome.isVisible()) || !unchanged(test, initial, await read()))
       throw Error('Failed write changed data')
     await submit.focus()
     await page.keyboard.press('Enter')
     await outcome.waitFor()
     const stored = await read()
-    const id = verifyTransition(test, initial, stored)
+    const id = verifyEffects(test, initial, chosen, stored)
     if (chosen !== id || attempts !== 2 || !(await outcome.innerText()).includes(id))
       throw Error('Wrong item or duplicate submission')
     const after = await capture('finish')
     await page.reload()
     await languages.first().waitFor()
-    if (JSON.stringify(stored) !== JSON.stringify(await read()))
-      throw Error('Lost update after reload')
+    if (!unchanged(test, stored, await read())) throw Error('Lost update after reload')
     if (errors.length) throw Error(errors.join('\n').slice(0, 800))
     return {
       key,
@@ -197,7 +205,7 @@ export async function browse(
     }
   } catch (e) {
     await ctx?.tracing.stop({ path: trace }).catch(() => {})
-    throw Error(key + ' ' + e.message)
+    throw Error(key + ' ' + String(e))
   } finally {
     await browser.close()
   }

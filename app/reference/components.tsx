@@ -4,8 +4,8 @@ import { useDisclosure } from '@mantine/hooks'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { useSyncExternalStore, useState, type ReactNode } from 'react'
-import { language, t, problem } from './public/locale.js'
-import { paths } from './public/ui.js'
+import { language, t, problem } from './public/locale.ts'
+import { paths } from './public/ui.ts'
 const subscribe = (update: () => void) => {
   document.addEventListener('localechange', update)
   return () => document.removeEventListener('localechange', update)
@@ -122,3 +122,21 @@ export function Editor({ fields, save, draft, cancel }: Props) {
     </form>
   )
 }
+
+type Controls = {
+  q: HTMLInputElement
+  search: HTMLInputElement
+  user: HTMLSelectElement
+  repo: HTMLSelectElement
+  tracker: HTMLAnchorElement
+  save: HTMLButtonElement
+  add: HTMLButtonElement
+  drawer: HTMLDialogElement
+  dialog: HTMLDialogElement
+}
+export function control<K extends string>(id: K) {
+  const node = document.getElementById(id)
+  if (!node) throw Error('Missing element ' + id)
+  return node as K extends keyof Controls ? Controls[K] : HTMLElement
+}
+export type Copy = string | (() => string)

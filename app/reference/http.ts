@@ -1,3 +1,4 @@
+import { stripTypeScriptTypes } from 'node:module'
 import { Hono } from 'hono'
 import { createAdaptorServer, type HttpBindings } from '@hono/node-server'
 import type { IncomingHttpHeaders } from 'node:http'
@@ -32,7 +33,11 @@ export function serve(root: URL, api: (route: Route) => unknown) {
       }))
         headers.set(k, v)
       return new Response(
-        type === 'application/json' ? JSON.stringify(body) : new Uint8Array(body as Buffer),
+        type === 'application/json'
+          ? JSON.stringify(body)
+          : typeof body === 'string'
+            ? body
+            : new Uint8Array(body as Buffer),
         { status, headers },
       )
     }
@@ -58,6 +63,14 @@ export function serve(root: URL, api: (route: Route) => unknown) {
           '/LICENSE': 'text/plain',
           '/locale.css': 'text/css',
         }
+        if (p === '/ui.js' || p === '/locale.js')
+          return send(
+            200,
+            stripTypeScriptTypes(
+              readFileSync(new URL('./public' + p.slice(0, -3) + '.ts', import.meta.url), 'utf8'),
+            ),
+            shared[p],
+          )
         if (Object.hasOwn(shared, p))
           return send(200, readFileSync(new URL('./public' + p, import.meta.url)), shared[p])
         const types: Record<string, string> = {

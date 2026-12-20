@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { serve, requireThat as ok } from './http.ts'
 import { enabled, listViews } from './views.mjs'
-import { searchKey, t } from './public/locale.js'
+import { searchKey, t } from './public/locale.ts'
 const users = ['Ada', 'Sam', 'Jo']
 const text = (v: unknown, n = 150) => {
   ok(typeof v === 'string' && v.trim() && v.length <= n, 422, 'INVALID_TEXT')
@@ -30,10 +30,10 @@ export function tracker(path: string, sample = false) {
           assignee,
           priority,
           id,
-          t(status),
-          t(priority),
-          t(label),
-          Number(id) <= 4 ? t(title) : (translations?.titles.get(id) ?? ''),
+          t(String(status)),
+          t(String(priority)),
+          t(String(label)),
+          Number(id) <= 4 ? t(String(title)) : (translations?.titles.get(id) ?? ''),
         ].join(' '),
       ),
   )

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { catalog, t, searchKey, stamp, digits } from '../reference/public/locale.js'
+import { catalog, t, searchKey, stamp, digits } from '../reference/public/locale.ts'
 test('AC-20 both applications translate every static label, prompt and accessible name', () => {
   for (const file of ['../public/index.html', '../reference/public/index.html']) {
     const html = readFileSync(new URL(file, import.meta.url), 'utf8')
