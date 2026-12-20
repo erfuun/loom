@@ -10,6 +10,7 @@
     "workspace": "npm --prefix app start",
     "sample": "node app/reference/bundle.ts && node app/reference/server.ts --sample",
     "tracker": "npm --prefix app run tracker",
+    "sync:thread": "node scripts/sync-thread.ts",
     "rehearsal": "node app/rehearse.ts && node app/rollback-test.ts",
     "feature:check": "node app/policy.ts",
     "start": "node engine/start.ts",
