@@ -10,8 +10,9 @@ See [locale settings and delivery checks](docs/reference/persian.md).
 
 ## Local development workspace
 
-Run `npm run workspace` and `npm run tracker` after installing dependencies.
-Open [AI projects](http://127.0.0.1:14310/#projects) in Loom. Create a project
+Run `npm run workspace` and `npm run tracker` in separate terminals after installing dependencies.
+Open [AI projects](http://127.0.0.1:14310/#projects) in Loom (port `14310`) and
+[Thread](http://127.0.0.1:14311) (port `14311`). Create a project
 such as `library-desk` with editor handoff, write a brief and choose Continue run.
 Open each worker task and submit the JSON returned by your editor. Continue
 through questions and the versioned review. Live provider runs require a
@@ -49,9 +50,11 @@ journey contract, test commands, migration limits and evidence locations.
 
 ## Quick start
 
-Use Linux, Node.js 24, npm, Docker with a running daemon, Git and a signed-in AI client. You can also complete jobs in an editor without an installed AI CLI. From the extracted folder run these commands.
+Use Node.js 24+, npm, Docker with a running daemon, Git and a signed-in AI client (Linux is the primary target for container checks). You can also complete jobs in an editor without an installed AI CLI. Clone the repository and run these commands:
 
 ```sh
+git clone https://github.com/erfuun/loom.git
+cd loom
 npm ci
 npm ci --prefix app
 npm ci --prefix examples/studio
@@ -151,9 +154,31 @@ Generated code is untrusted. Use a disposable development environment with no pr
 
 The independent review and automated tests cannot guarantee production readiness. Review the exported source, workflow, browser screenshots and deployment assumptions. Nothing is published by default.
 
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `engine/` | Core orchestration engine, worker protocol, provider adapters, delivery and browser/visual verification |
+| `app/` | Local Loom workspace dashboard (`14310`), Thread issue tracker (`14311`), and isolated reference rehearsal |
+| `examples/studio/` | Interactive booking example app used in demos, smoke tests and CI packaging |
+| `scripts/` | CLI entrypoints for scope review/approval gates, acceptance runs, mutations and dashboard tests |
+| `tests/` | Unit and integration tests for the engine, policy, locale, routes and dashboard |
+| `docs/` | Tutorials, how-to guides, architecture decisions and verification/Persian references |
+| `design/` | Reviewed scope, stack, decisions, spec, plan and approval record checked by `npm run gate` |
+| `.agents/` | Shared agent skills (`orchestrate`, `stack-research`, `web-delivery`, `ship-web`) |
+
 ## Further reading
 
 - [Commands, handoffs, recovery and release gates](docs/workflow.md)
+- [Workspace dashboard and API reference](docs/reference/workspace.md)
+- [Architecture and verification contract](docs/reference/verification.md)
+- [Private GitHub setup](docs/how-to/github.md)
+- [Workflow design decisions](docs/explanation/decisions.md)
+- [Workspace operations runbook](app/RUNBOOK.md)
 - [Class demonstration and evaluation](docs/class.md)
 - [Shared agent instructions](AGENTS.md)
 - [Current stack research](.agents/skills/stack-research/SKILL.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE).
