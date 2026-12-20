@@ -120,7 +120,7 @@ flowchart TD
   L --> M[Optional local deployment and rollback]
 ```
 
-The controller validates outputs, limits file ownership, saves completed jobs, rechecks dependencies, and invalidates approval after revisions. Independent worker calls can run concurrently. One assistant can also perform the jobs in sequence through handoff. The worker roles live in engine/protocol.mjs. The shared engine is independent of optional editor-specific profiles.
+The controller validates outputs, limits file ownership, saves completed jobs, rechecks dependencies, and invalidates approval after revisions. Independent worker calls can run concurrently. One assistant can also perform the jobs in sequence through handoff. The worker roles live in engine/protocol.ts. The shared engine is independent of optional editor-specific profiles.
 
 ## Delivery boundaries
 

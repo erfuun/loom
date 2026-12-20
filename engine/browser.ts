@@ -1,7 +1,7 @@
-import { plan, verifyEffects, reads, unchanged } from './policy.ts'
+import { plan, stages, verifyStage, verifyEffects, reads, unchanged } from './policy.ts'
 import { chromium, firefox, webkit } from 'playwright'
 import { AxeBuilder } from '@axe-core/playwright'
-import { validateCatalog } from './locale-policy.mjs'
+import { validateCatalog } from './locale-policy.ts'
 import { existsSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 export async function browse(
@@ -24,7 +24,9 @@ export async function browse(
   const browser = await { chromium, firefox, webkit }[engine].launch({
     executablePath: engine === 'chromium' ? executablePath : undefined,
   })
-  const test = plan([steps])[0]
+  const task = plan([steps])[0],
+    all = stages(task)
+  let test = all[0]
   const key = [engine, lang, width, test.id].join('-')
   const trace = join(root, key + '-failure.zip')
   let ctx: import('playwright').BrowserContext | undefined
@@ -43,6 +45,12 @@ export async function browse(
     )
     const page = await context.newPage()
     const errors: string[] = []
+    let accepting = false
+    page.on('request', (req) => {
+      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method())) return
+      if (!accepting || req.method() !== test.method || req.url() !== url + test.write)
+        errors.push('Unexpected write during ' + test.id)
+    })
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(6000)
     page.on('requestfailed', (r) => {
@@ -125,72 +133,105 @@ export async function browse(
     const read = async () =>
       Object.fromEntries(
         await Promise.all(
-          reads(test).map(async (path) => {
+          [...new Set(all.flatMap(reads))].map(async (path) => {
             const response = await page.request.get(url + path, { maxRedirects: 0 })
             if (!response.ok()) throw Error('Journey read failed')
             return [path, await response.json()] as const
           }),
         ),
       )
-    const initial = await read()
-    const before = await capture('start')
-    await page.keyboard.press('Tab')
-    if (
-      !(await page.evaluate(() => {
-        const active = document.activeElement
-        if (!active || active === document.body || !active.matches(':focus-visible')) return false
-        const rect = active.getBoundingClientRect()
-        return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
-      }))
-    )
-      throw Error('No visible keyboard focus at ' + width)
-    if (
-      await page.evaluate(() =>
-        document
-          .getAnimations()
-          .some(
-            (a) => a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) > 500,
-          ),
-      )
-    )
-      throw Error('Long animation with reduced motion at ' + width)
-    let chosen: string | null | undefined
-    for (const step of test.prepare) {
-      const target = page.locator(step.selector)
-      chosen = (await target.getAttribute('data-loom-key')) ?? chosen
-      if (step.action === 'fill') await target.fill(step.value)
-      else if (width === 375) await target.tap()
-      else await target.click()
+    const same = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+      all.every((t) => unchanged(t, a, b))
+    let stored = await read()
+    const submissions = []
+    let previous: string | undefined
+    for (const [i, phase] of all.entries()) {
+      test = phase
+      const initial = await read()
+      if (!same(stored, initial)) throw Error('State drift before submit ' + (i + 1))
+      const label = all.length > 1 ? 'step-' + (i + 1) + '-' : ''
+
+      const before = await capture(label + 'start')
+      if (i === 0) {
+        await page.keyboard.press('Tab')
+        if (
+          !(await page.evaluate(() => {
+            const active = document.activeElement
+            if (!active || active === document.body || !active.matches(':focus-visible'))
+              return false
+            const rect = active.getBoundingClientRect()
+            return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight
+          }))
+        )
+          throw Error('No visible keyboard focus at ' + width)
+        if (
+          await page.evaluate(() =>
+            document
+              .getAnimations()
+              .some(
+                (a) =>
+                  a.playState === 'running' && Number(a.effect?.getComputedTiming().endTime) > 500,
+              ),
+          )
+        )
+          throw Error('Long animation with reduced motion at ' + width)
+      }
+      let chosen: string | null | undefined
+      for (const step of test.prepare) {
+        const target = page.locator(step.selector)
+        chosen = (await target.getAttribute('data-loom-key')) ?? chosen
+        if (step.action === 'fill') await target.fill(step.value)
+        else if (width === 375) await target.tap()
+        else await target.click()
+      }
+      const submit = page.locator(test.submit)
+      chosen ??= await submit.getAttribute('data-loom-key')
+      if (!chosen) throw Error('Missing selection')
+      if (i && task.subsequent[i - 1].selection === 'same' && chosen !== previous)
+        throw Error('Selection changed before submit')
+      verifyEffects(test, initial, chosen)
+      if (!same(initial, await read())) throw Error('Preparation changed data')
+      const outcome = page.locator(test.outcome).filter({ hasText: test[lang] })
+      if (await outcome.isVisible()) throw Error('Pre-existing success message')
+      const endpoint = url + test.write
+      let attempts = 0
+      await page.route(endpoint, async (route) => {
+        if (route.request().method() !== test.method) return route.continue()
+        if (++attempts === 1)
+          return route.fulfill({ status: 503, json: { error: 'Temporary failure' } })
+        return route.continue()
+      })
+      accepting = true
+      await submit.click()
+      await page.locator(test.error).waitFor()
+      if (Number(attempts) !== 1) throw Error('Expected one failed submission')
+      if ((await outcome.isVisible()) || !same(initial, await read()))
+        throw Error('Failed write changed data')
+      await submit.focus()
+      await page.keyboard.press('Enter')
+      await outcome.waitFor()
+      stored = await read()
+      const id = verifyStage(task, i, chosen, previous, initial, stored)
+      if (chosen !== id || attempts !== 2 || !(await outcome.innerText()).includes(id))
+        throw Error('Wrong item or duplicate submission')
+      const after = await capture(label + 'finish')
+      accepting = false
+      await page.unroute(endpoint)
+      if (attempts !== 2 || !same(stored, await read())) throw Error('Unexpected late write')
+      submissions.push({
+        step: i + 1,
+        attempts,
+        selected: id,
+        method: test.method,
+        write: test.write,
+        before,
+        after,
+      })
+      previous = id
     }
-    const submit = page.locator(test.submit)
-    chosen ??= await submit.getAttribute('data-loom-key')
-    if (!chosen) throw Error('Missing selection')
-    verifyEffects(test, initial, chosen)
-    const outcome = page.locator(test.outcome).filter({ hasText: test[lang] })
-    if (await outcome.isVisible()) throw Error('Pre-existing success message')
-    const endpoint = url + test.write
-    let attempts = 0
-    await page.route(endpoint, async (route) => {
-      if (route.request().method() !== test.method) return route.continue()
-      if (++attempts === 1)
-        return route.fulfill({ status: 503, json: { error: 'Temporary failure' } })
-      return route.continue()
-    })
-    await submit.click()
-    await page.locator(test.error).waitFor()
-    if ((await outcome.isVisible()) || !unchanged(test, initial, await read()))
-      throw Error('Failed write changed data')
-    await submit.focus()
-    await page.keyboard.press('Enter')
-    await outcome.waitFor()
-    const stored = await read()
-    const id = verifyEffects(test, initial, chosen, stored)
-    if (chosen !== id || attempts !== 2 || !(await outcome.innerText()).includes(id))
-      throw Error('Wrong item or duplicate submission')
-    const after = await capture('finish')
     await page.reload()
     await languages.first().waitFor()
-    if (!unchanged(test, stored, await read())) throw Error('Lost update after reload')
+    if (!same(stored, await read())) throw Error('Lost update after reload')
     if (errors.length) throw Error(errors.join('\n').slice(0, 800))
     return {
       key,
@@ -198,8 +239,9 @@ export async function browse(
       version: browser.version(),
       lang,
       width,
-      before,
-      after,
+      before: submissions[0].before,
+      after: submissions[submissions.length - 1].after,
+      submissions,
       passed: true,
       id: test.id,
     }

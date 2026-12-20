@@ -12,7 +12,7 @@ A stale version or duplicate name returns 409. An unauthorized edit returns 403.
 
 ## Explore the team board
 
-Run `node bundle.ts` then `node server.mjs --sample` and open http://127.0.0.1:14312 for 36 synthetic
+Run `node bundle.ts` then `node server.ts --sample` and open http://127.0.0.1:14312 for 36 synthetic
 issues in memory. Restart to reset them. No persistent database is seeded by
 this command. Choose Board or List and filter by status. Open a card with Enter,
 choose Edit issue to change its status, and return with Escape.

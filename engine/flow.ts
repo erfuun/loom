@@ -1,5 +1,5 @@
 import { assertMatrix, plan } from './policy.ts'
-import { assess, archive, verifyCaptures, conceptSheet } from './visual.mjs'
+import { assess, archive, verifyCaptures, conceptSheet } from './visual.ts'
 import {
   existsSync,
   mkdirSync,
@@ -9,9 +9,9 @@ import {
   appendFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { check, digest, lanes, prompt, schemas } from './protocol.mjs'
-import { worker, registry, clients } from './worker.mjs'
-import { formatSources, verify } from './delivery.mjs'
+import { check, digest, lanes, prompt, schemas } from './protocol.ts'
+import { worker, registry, clients } from './worker.ts'
+import { formatSources, verify } from './delivery.ts'
 type Files = Record<string, string>
 type Finding = { severity: string; location: string; observation: string; fix: string }
 type Verdict = { comparison: string; findings: Finding[] }
@@ -25,13 +25,28 @@ type Attempt = {
   captures: Captures
   source: string
 }
-type Proof = Awaited<ReturnType<typeof verify>>
-type Scope = { lead: { journeys: unknown }; experience: unknown }
+type LiveProof = Awaited<ReturnType<typeof verify>>
+type Proof = Pick<LiveProof, 'image'> & Partial<LiveProof>
+type DocumentOutput = { files: { path: string; content: string }[] }
+type RoleOutput = {
+  product: Scope['product'] & { questions: unknown[] }
+  research: Scope['research'] & { questions: unknown[] }
+  experience: Scope['experience'] & { questions: unknown[] }
+  lead: Scope['lead'] & { questions: unknown[] }
+  audit: { issues: string[] }
+  quality: { issues: string[] }
+  visual: Verdict
+}
+type Output<R extends string> = R extends keyof RoleOutput ? RoleOutput[R] : DocumentOutput
+type Scope = import('./delivery.ts').DeliveryScope & {
+  experience: Parameters<typeof conceptSheet>[0]
+}
 type State = {
   stage: string
   answers: unknown[]
   calls: number
-  releases: unknown[]
+  release?: LiveProof & { source: string }
+  releases: { container: string; release: string; running: boolean; port: number }[]
   idea?: string
   pending?: unknown[]
   provider: string
@@ -49,7 +64,7 @@ type EventDetails = Record<string, unknown>
 interface Hooks {
   execute?: typeof worker
   inspect?: typeof registry
-  build?: typeof verify
+  build?: (...args: Parameters<typeof verify>) => Promise<Proof>
   report?: (entry: EventDetails) => void
 }
 const parse = (path: string) => JSON.parse(readFileSync(path, 'utf8'))
@@ -119,7 +134,7 @@ export function project(
       attempt: 0,
     })
   }
-  async function job(role: string, input: unknown) {
+  async function job<R extends string>(role: R, input: unknown): Promise<Output<R>> {
     const route =
       state.provider === 'fixture'
         ? { provider: 'fixture' }
@@ -146,7 +161,7 @@ export function project(
     if (existsSync(out)) {
       const cached = parse(out)
       if (cached.hash !== digest(cached.value)) throw Error('Modified job result ' + key)
-      return check(role, cached.value)
+      return check(role, cached.value) as Output<R>
     }
     writeFileSync(
       join(dir, 'task.md'),
@@ -177,13 +192,13 @@ export function project(
       )
       write(out, { hash: digest(value), value })
       event('finish', { role, key })
-      return value
+      return value as Output<R>
     } catch (e) {
       event('failed', { role, key })
       throw e
     }
   }
-  async function group(roles: string[], input: unknown) {
+  async function group<R extends string>(roles: R[], input: unknown) {
     const results = await Promise.allSettled(roles.map((role) => job(role, input)))
     const errors = results.filter((r) => r.status === 'rejected')
     if (errors.length) throw Error(errors.map((r) => r.reason.message).join('\n'))
@@ -192,7 +207,7 @@ export function project(
         if (result.status === 'rejected') throw result.reason
         return [roles[i], result.value]
       }),
-    )
+    ) as unknown as { [K in R]: Output<K> }
   }
   async function run() {
     if (state.stage === 'discovery') {
@@ -256,7 +271,7 @@ export function project(
             const captures =
               state.provider === 'fixture' && !proof.browser
                 ? []
-                : archive(root, proof.browser, state.round, state.attempt)
+                : archive(root, proof.browser ?? [], state.round, state.attempt)
             state.visualProof = { proof, captures, source: digest(state.files) }
             save()
           }

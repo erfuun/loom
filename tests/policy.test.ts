@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import { architecture } from '../engine/architecture.ts'
 import {
   verifyEffects,
+  verifyStage,
+  unchanged,
   required,
   matrix,
   assertMatrix,
   verifyTransition,
   plan,
 } from '../engine/policy.ts'
-import { fixture } from '../engine/fixture.mjs'
+import { fixture } from '../engine/fixture.ts'
 test('AC-31 the controller rejects cross-layer imports, cycles, escapes and unchecked source', () => {
   const files = {
     'package.json': JSON.stringify({
@@ -31,7 +33,11 @@ test('AC-31 the controller rejects cross-layer imports, cycles, escapes and unch
 })
 test('AC-34/40 dropped, duplicated, stale and incomplete results fail', async () => {
   const tests = plan(
-    ((await fixture('lead', {})).journeys ?? []).map((j: object) => ({ ...j, effects: [] })),
+    (await lead()).map((j: object) => ({
+      ...j,
+      effects: [],
+      subsequent: [],
+    })),
   )
   const rows = matrix(tests).map(({ key }) => ({ key, passed: true }))
   assert.equal(rows.length, 18)
@@ -46,7 +52,7 @@ test('AC-34/40 dropped, duplicated, stale and incomplete results fail', async ()
 })
 
 test('linked creates, deletes, updates and unrelated records are checked by key', async () => {
-  const [test] = plan((await fixture('lead', {})).journeys)
+  const [test] = plan(await lead())
   test.effects.push({
     read: test.read,
     key: 'slot',
@@ -77,7 +83,7 @@ test('linked creates, deletes, updates and unrelated records are checked by key'
 })
 
 test('database assigned identifiers must link the inserted row to the selected parent', async () => {
-  const [test] = plan((await fixture('lead', {})).journeys)
+  const [test] = plan(await lead())
   test.effects = [
     {
       read: '/api/receipts',
@@ -104,4 +110,47 @@ test('database assigned identifiers must link the inserted row to the selected p
     ],
   ])
     assert.throws(() => verifyEffects(test, before, 'a', { ...after, '/api/receipts': rows }))
+})
+
+async function lead() {
+  const value = await fixture('lead', {})
+  assert.ok('journeys' in value && value.journeys)
+  return value.journeys
+}
+
+test('ordered submits require the previous selection and preserve all other data', async () => {
+  const [task] = plan(await lead())
+  const initial = { '/api/slots': [{ slot: 'a', available: true }], '/api/reservations': [] }
+  const pending = {
+    '/api/slots': [{ slot: 'a', available: false }],
+    '/api/reservations': [{ slot: 'a', state: 'booked' }],
+  }
+  const confirmed = { ...pending, '/api/reservations': [{ slot: 'a', state: 'confirmed' }] }
+  assert.equal(verifyStage(task, 0, 'a', undefined, initial, pending), 'a')
+  assert.equal(verifyStage(task, 1, 'a', 'a', pending, confirmed), 'a')
+  assert.throws(() => verifyStage(task, 1, 'a', 'b', pending, confirmed), /Selection/)
+  assert.throws(() => verifyStage(task, 1, 'a', 'a', initial, confirmed))
+  assert.throws(() => verifyStage(task, 1, 'a', 'a', pending, pending))
+  assert.throws(
+    () =>
+      verifyStage(task, 1, 'a', 'a', pending, {
+        ...confirmed,
+        '/api/slots': initial['/api/slots'],
+      }),
+    /cross-step/,
+  )
+  assert.equal(unchanged(task, pending, confirmed), false)
+  const results = matrix([task]).map(({ key }) => ({
+    key,
+    passed: true,
+    submissions: [
+      { step: 1, attempts: 2 },
+      { step: 2, attempts: 2 },
+    ],
+  }))
+  assertMatrix([task], results)
+  results[0].submissions.reverse()
+  assert.throws(() => assertMatrix([task], results))
+  results[0].submissions.shift()
+  assert.throws(() => assertMatrix([task], results))
 })

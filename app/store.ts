@@ -107,7 +107,7 @@ export class Store {
         'SELECT seq,actor,action,events.at,detail,body FROM events LEFT JOIN logs USING(seq) WHERE id=? ORDER BY seq DESC',
       )
       .all(id)
-      .map((e) => ({ ...e, detail: JSON.parse(String(e.detail)) }))
+      .map((e) => ({ ...e, body: e.body, detail: JSON.parse(String(e.detail)) }))
   }
   record(id: string, actor: string, action: string, detail: unknown, log?: unknown) {
     const now = Date.now()

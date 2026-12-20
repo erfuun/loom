@@ -19,7 +19,8 @@ function Studio() {
   )
   const [data, setData] = useState<Slot[]>([])
   const [choice, select] = useState('')
-  const [state, set] = useState<'selected' | 'busy' | 'saved' | 'error' | ''>('')
+  const [pending, hold] = useState(false)
+  const [state, set] = useState<'selected' | 'busy' | 'saved' | 'confirmed' | 'error' | ''>('')
   const fa = lang === 'fa',
     m = messages[lang],
     dir = fa ? 'rtl' : 'ltr'
@@ -39,14 +40,15 @@ function Studio() {
     if (!choice || state === 'busy') return
     set('busy')
     try {
-      const response = await fetch('/api/bookings', {
+      const response = await fetch(pending ? '/api/confirmations' : '/api/bookings', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ slot: choice }),
       })
       if (!response.ok || booking.parse(await response.json()).slot !== choice) throw Error()
       setData(data.map((s) => (s.slot === choice ? { ...s, available: false } : s)))
-      set('saved')
+      hold(!pending)
+      set(pending ? 'confirmed' : 'saved')
     } catch {
       set('error')
     }
@@ -75,7 +77,7 @@ function Studio() {
                   key={slot}
                   data-loom-key={slot}
                   aria-pressed={choice === slot}
-                  disabled={!available || state === 'busy'}
+                  disabled={pending || !available || state === 'busy'}
                   onClick={() => {
                     select(slot)
                     set('selected')
@@ -91,14 +93,16 @@ function Studio() {
             <Button
               fullWidth
               size="lg"
-              id="confirm"
-              disabled={!choice || state === 'busy' || state === 'saved'}
+              id={pending ? 'finalize' : 'confirm'}
+              data-loom-key={choice}
+              disabled={!choice || state === 'busy' || state === 'confirmed'}
               onClick={submit}
             >
-              {m.submit}
+              {pending ? m.finalize : m.submit}
             </Button>
             <p role="status" id="status">
-              {state && m[state]} {state === 'saved' && <bdi>{choice}</bdi>}
+              {state && m[state]}{' '}
+              {(state === 'saved' || state === 'confirmed') && <bdi>{choice}</bdi>}
             </p>
             {state === 'error' && <span role="alert">{m.error}</span>}
           </Paper>

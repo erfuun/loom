@@ -40,7 +40,25 @@ on that read endpoint. Each endpoint returns an array with unique stable keys.
 The engine compares by key, so reordering alone cannot pass as an update.
 An injected failed write must leave every read unchanged. Retry must satisfy
 the full set of effects with no unrelated changes. Reload must preserve all
-results. Split workflows with separate submit actions into separate journeys.
+results.
+
+### Multiple submits in one journey
+
+Use the initial submit fields for the first write. Put the remaining writes in
+the ordered `subsequent` array. Use an empty array for one submit. Each entry
+supplies its own preparation steps, submit control, method, write URL, read URL,
+expected transition, related effects, error control and bilingual outcome.
+Set `selection` to `same` to require the preceding record ID or `choose` for a new
+selection. Every read endpoint must be available before the first submit.
+
+For example, the showcase reserves a slot and then confirms that reservation.
+It keeps the browser, cookies and database alive between submits. Each submit
+must fail safely under a simulated outage and succeed on a keyboard retry.
+An unrelated write, a lost earlier update, missing evidence or a changed
+selection blocks the journey. The final reload checks every read endpoint.
+Inspect `release.browser[].submissions` in the generated evidence for the
+ordered attempts and paired captures. The fixture in `engine/fixture.ts`
+contains the complete example.
 
 The controller checks static import boundaries and cycles, injects strict TypeScript
 settings and runs the Node test entry, Vite production build and browser verification.
@@ -62,9 +80,10 @@ The shared HTTP adapter uses Hono. Thread validates request and response shapes
 with Zod, commits activity and issue writes together and replays keyed requests
 from SQLite. The React shells share Mantine form controls and language switching.
 The browser controllers, localized rendering, workflow coordinator, workspace
-service, HTTP controllers and SQLite store use strict TypeScript. Existing
-JavaScript entry points forward to these modules. JavaScript integration
-adapters, command-line tools and compatibility tests remain in the repository. The standalone Studio exercise remains a compatibility
+service, HTTP controllers and SQLite store use strict TypeScript. The integrations, CLIs, build scripts and tests also use TypeScript.
+Use the root npm scripts, or change direct Node invocations from `.mjs` to
+`.ts`. Rebuild older local candidate checkouts against the new manifest before
+promotion. Existing SQLite data and release images are unchanged. The standalone Studio exercise remains a compatibility
 fixture.
 
 The browser suite exercises isolated synthetic workspaces. The matrix covers Thread

@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, existsSync } from 'node:fs'
 import { resolve, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Store, ensure, digest } from './store.ts'
-import { GitHub } from './github.mjs'
-import { checks, activate, git, seed, fixtureChange } from './runner.mjs'
+import { GitHub } from './github.ts'
+import { checks, activate, git, seed, fixtureChange } from './runner.ts'
 const restricted = new Set(['publish', 'merge', 'deploy', 'rollback', 'delete'])
 type Repository = {
   name: string
@@ -74,6 +74,7 @@ export class Workspace {
     const events = this.store.events(id)
     const out = { ...c, events }
     if (c.branch && c.digest && existsSync(join(this.path(c), '.git'))) {
+      ensure(c.base, 'MISSING_BASE')
       out.path = this.path(c)
       out.diff = (
         await git(out.path, 'diff', '--no-ext-diff', '--no-textconv', c.base, '--')
@@ -152,7 +153,12 @@ export class Workspace {
   job(key: string) {
     const row = this.db.prepare('SELECT * FROM ops WHERE key=?').get(key)
     return (
-      row && { ...row, hash: row.hash, result: row.result ? JSON.parse(String(row.result)) : null }
+      row && {
+        ...row,
+        hash: row.hash,
+        status: row.status,
+        result: row.result ? JSON.parse(String(row.result)) : null,
+      }
     )
   }
   async execute(c: Change, action: string, body: Payload) {
@@ -203,7 +209,7 @@ export class Workspace {
         if (head === (c.head || c.base)) await fixtureChange(dir, c.state === 'repair')
       }
       if (c.state === 'merged') {
-        ensure(!local)
+        ensure(!local && c.head, 'MISSING_HEAD')
         await git(dir, 'fetch', 'origin', c.head)
         await git(dir, 'merge', '--ff-only', c.head)
         ensure((await git(dir, 'rev-parse', 'HEAD')) === c.head, 'STALE_HEAD', 409)

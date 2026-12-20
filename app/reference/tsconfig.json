@@ -10,7 +10,7 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"],
     "erasableSyntaxOnly": true,
-    "allowJs": true
+    "allowJs": false
   },
   "include": ["*.ts", "*.tsx", "public/*.ts"]
 }

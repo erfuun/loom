@@ -1,9 +1,9 @@
 import { contract } from './contracts.ts'
-import { populate } from './sample.mjs'
+import { populate } from './sample.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { serve, requireThat as ok } from './http.ts'
-import { enabled, listViews } from './views.mjs'
+import { enabled, listViews } from './views.ts'
 import { searchKey, t } from './public/locale.ts'
 const users = ['Ada', 'Sam', 'Jo']
 const text = (v: unknown, n = 150) => {

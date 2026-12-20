@@ -7,4 +7,4 @@ USER node
 RUN node bundle.ts
 ENV DB_PATH=/data/tracker.sqlite CONTAINER=1 PORT=4311
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:4311/health').then(r=>process.exit(r.ok?0:1))"
-CMD ["node","server.mjs"]
+CMD ["node","server.ts"]

@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node bundle.ts && node server.mjs",
-    "test": "node --test test.mjs",
+    "start": "node bundle.ts && node server.ts",
+    "test": "node --test test.ts",
     "check": "node node_modules/typescript/bin/tsc --noEmit",
     "build": "node bundle.ts --check"
   },

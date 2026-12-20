@@ -34,29 +34,70 @@ const scenario = z.strictObject({
     z.strictObject({ selector: text, action: z.enum(['click', 'fill']), value: z.string() }),
   ),
 })
-export type Journey = z.infer<typeof scenario>
+const next = scenario
+  .omit({ id: true, actor: true, initial: true })
+  .extend({ selection: z.enum(['same', 'choose']) })
+const journey = scenario.extend({ subsequent: z.array(next).default([]) })
+export type Journey = z.infer<typeof journey>
+export type Step = z.infer<typeof scenario>
+export function stages(test: Journey) {
+  return [
+    test,
+    ...test.subsequent.map((step) => ({
+      ...step,
+      id: test.id,
+      actor: test.actor,
+      initial: test.initial,
+    })),
+  ]
+}
 export function plan(input: unknown) {
-  const tests = z.array(scenario).min(1).parse(input)
+  const tests = z.array(journey).min(1).parse(input)
   if (new Set(tests.map((t) => t.id)).size !== tests.length || tests.some((t) => t.from === t.to))
     throw Error('Duplicate or vacuous journey')
-  for (const test of tests) {
-    const seen = new Set<string>(),
-      keys = new Map<string, string>()
-    for (const rule of rules(test)) {
-      const k = JSON.stringify([rule.read, rule.record, rule.field])
-      if (
-        seen.has(k) ||
-        (rule.record === '$new' && rule.from !== '$absent') ||
-        rule.from === rule.to ||
-        rule.field === rule.key ||
-        (keys.has(rule.read) && keys.get(rule.read) !== rule.key)
-      )
-        throw Error('Conflicting or empty effect')
-      seen.add(k)
-      keys.set(rule.read, rule.key)
+  for (const task of tests) {
+    const keys = new Map<string, string>()
+    for (const test of stages(task)) {
+      const seen = new Set<string>()
+      for (const rule of rules(test)) {
+        const k = JSON.stringify([rule.read, rule.record, rule.field])
+        if (
+          seen.has(k) ||
+          (rule.record === '$new' && rule.from !== '$absent') ||
+          rule.from === rule.to ||
+          rule.field === rule.key ||
+          (keys.has(rule.read) && keys.get(rule.read) !== rule.key)
+        )
+          throw Error('Conflicting or empty effect')
+        seen.add(k)
+        keys.set(rule.read, rule.key)
+      }
     }
   }
   return tests
+}
+export function verifyStage(
+  task: Journey,
+  i: number,
+  selected: string,
+  prior: string | undefined,
+  before: Snapshot,
+  after: Snapshot,
+) {
+  const all = stages(task),
+    step = all[i]
+  if (!step || (i > 0 && task.subsequent[i - 1].selection === 'same' && selected !== prior))
+    throw Error('Selection changed between submits')
+  const id = verifyEffects(step, before, selected, after)
+  for (const other of all)
+    for (const r of rules(other)) {
+      if (
+        !reads(step).includes(r.read) &&
+        !isDeepStrictEqual(index(before[r.read], r.key), index(after[r.read], r.key))
+      )
+        throw Error('Unexpected cross-step change')
+    }
+  return id
 }
 export function matrix(tests: Journey[]) {
   return engines.flatMap((engine) =>
@@ -73,18 +114,35 @@ export function matrix(tests: Journey[]) {
     ),
   )
 }
-export function assertMatrix(tests: Journey[], results: Array<{ key: string; passed: boolean }>) {
+export function assertMatrix(
+  tests: Journey[],
+  results: Array<{
+    key: string
+    passed: boolean
+    submissions?: Array<{ attempts: number; step: number }>
+  }>,
+) {
   const expected = matrix(tests)
   if (
     results.length !== expected.length ||
-    expected.some((c) => !results.some((r) => r.key === c.key && r.passed === true))
+    expected.some(
+      (c) =>
+        !results.some(
+          (r) =>
+            r.key === c.key &&
+            r.passed === true &&
+            (!c.test.subsequent.length ||
+              (r.submissions?.length === stages(c.test).length &&
+                r.submissions.every((s, i) => s.step === i + 1 && s.attempts === 2))),
+        ),
+    )
   )
     throw Error('Incomplete browser evidence')
 }
-function rules(test: Journey) {
+function rules(test: Step) {
   return [{ ...test, record: '$selected' }, ...test.effects]
 }
-export function reads(test: Journey) {
+export function reads(test: Step) {
   return [...new Set(rules(test).map((r) => r.read))]
 }
 type Snapshot = Record<string, unknown>
@@ -102,14 +160,14 @@ function index(value: unknown, key: string) {
   }
   return rows
 }
-export function unchanged(test: Journey, a: Snapshot, b: Snapshot) {
+export function unchanged(test: Step, a: Snapshot, b: Snapshot) {
   return reads(test).every((path) => {
     const key = rules(test).find((r) => r.read === path)?.key
     if (!key) throw Error('Missing read key')
     return isDeepStrictEqual(index(a[path], key), index(b[path], key))
   })
 }
-export function verifyEffects(test: Journey, before: Snapshot, selected: string, after?: Snapshot) {
+export function verifyEffects(test: Step, before: Snapshot, selected: string, after?: Snapshot) {
   if (!selected.trim()) throw Error('Missing selection')
   for (const path of reads(test)) {
     const effects = rules(test).filter((r) => r.read === path)

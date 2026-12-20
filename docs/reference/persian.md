@@ -20,8 +20,8 @@ description, comments, code, API data and Git IDs stay intact. Each origin saves
 its own preference. CLI examples follow.
 
 ```sh
-node app/cli.mjs list --lang fa
-node app/cli.mjs list --lang en
+node app/cli.ts list --lang fa
+node app/cli.ts list --lang en
 npm run loom -- help --lang fa
 npm start -- --lang en
 ```
