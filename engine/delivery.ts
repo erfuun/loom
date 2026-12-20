@@ -42,7 +42,7 @@ export async function quality(cwd: string) {
 const dockerfile = `FROM node:24-alpine
 WORKDIR /app
 COPY --chown=node:node . .
-RUN chmod -R u+rwX /app && chmod +x /app/node_modules/@typescript/typescript-linux-x64/lib/tsc && mkdir /data && chown node:node /data && chown node:node /app
+RUN chmod -R u+rwX /app && if [ -f /app/node_modules/@typescript/typescript-linux-x64/lib/tsc ]; then chmod +x /app/node_modules/@typescript/typescript-linux-x64/lib/tsc; fi && mkdir /data && chown node:node /data && chown node:node /app
 USER node
 ENV DB_PATH=/data/app.sqlite HOST=0.0.0.0 PORT=3000
 RUN npm run check && node loom-tests.ts && npm run build

@@ -335,10 +335,15 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
     }
   }, [id])
   useEffect(() => {
-    if (!sending && (p?.running || (!id && index?.projects.some((x) => x.running)))) {
-      const timer = setTimeout(refresh, 1200)
-      return () => clearTimeout(timer)
-    }
+    if (sending) return
+    const active = p?.running || (!id && index?.projects.some((x) => x.running))
+    const timer = setTimeout(
+      () => {
+        if (!document.hidden) void refresh()
+      },
+      active ? 1200 : 3000,
+    )
+    return () => clearTimeout(timer)
   }, [index, p, sending, id])
   async function act(action: string, data: Record<string, unknown> = {}, createId = '') {
     if (sending) return

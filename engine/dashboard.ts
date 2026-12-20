@@ -43,6 +43,9 @@ type Meta = {
   revision?: number
   issue?: string
   error?: string
+  errorStage?: string
+  errorCalls?: number
+  errorRound?: number
   operation?: string
   exported?: string
 }
@@ -138,6 +141,10 @@ export function dashboard(
   function summary(id: string, ctx = open(id)) {
     const { s, m, dir, version } = ctx
     const running = busy(dir)
+    const staleError =
+      (m.errorStage !== undefined && m.errorStage !== s.stage) ||
+      (m.errorCalls !== undefined && m.errorCalls !== s.calls) ||
+      (m.errorRound !== undefined && m.errorRound !== s.round)
     return {
       id,
       version,
@@ -148,7 +155,7 @@ export function dashboard(
       issue: m.issue,
       running,
       operation: m.operation,
-      error: running ? '' : m.operation ? 'INTERRUPTED' : m.error,
+      error: running ? '' : m.operation ? 'INTERRUPTED' : staleError ? '' : m.error,
       waiting: s.waiting ?? [],
       round: s.round,
       attempt: s.attempt,
@@ -263,7 +270,15 @@ export function dashboard(
         requireValue(v.success, 'INVALID', 400)
         return v.data
       }
-      const next: Meta = { ...m, revision: (m.revision ?? 0) + 1, error: '', operation: '' }
+      const next: Meta = {
+        ...m,
+        revision: (m.revision ?? 0) + 1,
+        error: '',
+        errorStage: undefined,
+        errorCalls: undefined,
+        errorRound: undefined,
+        operation: '',
+      }
       if (action === 'link') {
         const issue = body.issue
         requireValue(
@@ -342,8 +357,12 @@ export function dashboard(
                 e instanceof Error &&
                 e.message.split('\n').every((line) => line.startsWith('Complete '))
               )
-            )
+            ) {
               next.error = action.toUpperCase() + '_FAILED'
+              next.errorStage = s.stage
+              next.errorCalls = s.calls
+              next.errorRound = s.round
+            }
           } finally {
             try {
               save(dir, next)

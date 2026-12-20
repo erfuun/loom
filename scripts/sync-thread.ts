@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
@@ -342,9 +342,11 @@ if (import.meta.main) {
       const statePath = join(projectDir, 'state.json')
       const eventsPath = join(projectDir, 'events.jsonl')
       const stamp = [
-        existsSync(statePath) ? readFileSync(statePath, 'utf8').length : 0,
-        existsSync(eventsPath) ? readFileSync(eventsPath, 'utf8').length : 0,
-      ].join(':')
+        existsSync(statePath) ? `${statSync(statePath).mtimeMs}:${statSync(statePath).size}` : '0',
+        existsSync(eventsPath)
+          ? `${statSync(eventsPath).mtimeMs}:${statSync(eventsPath).size}`
+          : '0',
+      ].join('|')
       if (stamp === lastStamp) return
       lastStamp = stamp
       void runOnce().catch((err: unknown) => {

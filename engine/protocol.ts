@@ -161,7 +161,7 @@ export function prompt(role: string, input: unknown) {
     JSON.stringify(input),
   ].join('\n')
 }
-function validate(schema: Schema, value: unknown) {
+function validate(schema: Schema, value: unknown, allowEmpty = false) {
   if (schema.type === 'array') {
     if (!Array.isArray(value)) throw Error('Expected a list')
     for (const v of value) validate(schema.items, v)
@@ -173,11 +173,12 @@ function validate(schema: Schema, value: unknown) {
       Object.keys(value).length !== schema.required.length
     )
       throw Error('Invalid fields')
+    const record = value as Record<string, unknown>
     for (const key of schema.required)
-      validate(schema.properties[key], (value as Record<string, unknown>)[key])
+      validate(schema.properties[key], record[key], key === 'value' && record.action === 'click')
   } else if (
     typeof value !== 'string' ||
-    !value.trim() ||
+    (!allowEmpty && !value.trim()) ||
     (schema.enum && !schema.enum.includes(value))
   )
     throw Error('Missing or invalid string')

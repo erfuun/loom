@@ -76,7 +76,8 @@ export async function start() {
   let csrf: string
   let current: Board | undefined,
     selected: number | undefined,
-    seq = 0
+    seq = 0,
+    lastSig = ''
   function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: Copy) {
     const e = document.createElement(tag)
     if (['h2', 'strong'].includes(tag)) e.dir = 'auto'
@@ -183,7 +184,7 @@ export async function start() {
       ],
       (b) => api('views', 'POST', b),
     )
-  async function refresh() {
+  async function refresh(silent = false) {
     if (!identified) return
     const n = ++seq
     const url =
@@ -206,6 +207,9 @@ export async function start() {
     }
     const views = data.enabled ? await api<View[]>('views') : []
     if (n !== seq) return
+    const sig = JSON.stringify([data.counts, rows.map((r) => [r.id, r.version, r.activity]), views])
+    if (silent && sig === lastSig) return
+    lastSig = sig
     $('more').hidden = matches <= rows.length
     const done = data.counts.Done || 0
     const meter = el('progress')
@@ -497,6 +501,18 @@ export async function start() {
     csrf = (await (await fetch('/api/token')).json()).csrf
     $('user').onchange = login
     await login()
+    setInterval(() => {
+      const tag = document.activeElement?.tagName ?? ''
+      if (
+        !identified ||
+        document.hidden ||
+        $('dialog').open ||
+        $('drawer').open ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)
+      )
+        return
+      void refresh(true).catch(() => {})
+    }, 4000)
   } catch (e) {
     localized($('message'), () => problem(e instanceof Error ? e.message : String(e)))
   }

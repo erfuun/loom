@@ -122,3 +122,20 @@ test('AC-48 recorded examples cannot run workers or supply issue gates', (t) => 
   assert.throws(() => ui.act('example', 'approve', p), /EXAMPLE/)
   assert.throws(() => ui.act('example', 'export', { ...p, confirm: p.version }), /INVALID_STAGE/)
 })
+
+test('stale dashboard error clears once CLI advances project stage or calls', async (t) => {
+  const { ui, base } = workspace(t)
+  const dir = join(base, 'cli-advance')
+  const created = ui.create('cli-advance', { idea: 'Test', provider: 'codex' })
+  const failing = dashboard(base, () => [], {
+    execute: async () => {
+      throw Error('BOOM')
+    },
+  })
+  failing.act('cli-advance', 'run', { ...created, consent: created.version })
+  const failed = await settled(failing, 'cli-advance')
+  assert.equal(failed.error, 'RUN_FAILED')
+  const flow = project(dir)
+  flow.answer('Proceed with updated scope')
+  assert.equal(ui.detail('cli-advance').error, '')
+})

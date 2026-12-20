@@ -41,9 +41,10 @@ export function architecture(files: Record<string, string>) {
         }
         const target = posix.join(posix.dirname(path), spec)
         const group = target.split('/')[0]
+        const injected = target === 'loom-locale.ts' && (lane === 'server' || lane === 'tests')
         if (
-          !Object.hasOwn(files, target) ||
-          !(group === lane || group === 'contracts' || lane === 'tests')
+          (!Object.hasOwn(files, target) && !injected) ||
+          !(group === lane || group === 'contracts' || lane === 'tests' || injected)
         )
           throw Error('Invalid feature import ' + path + ' -> ' + target)
         return target
