@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loom — Local AI web development workshop</title><meta name="description" content="Turn a brief into a tested web app with specialized AI workers. Choose your AI tools, approve the scope, and inspect the results on your machine.">
+<link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css"><link rel="canonical" href="https://erfuun.github.io/loom/"><link rel="alternate" hreflang="en" href="https://erfuun.github.io/loom/"><link rel="alternate" hreflang="fa" href="https://erfuun.github.io/loom/fa.html"></head>
+<body><header><a class="brand" href="./" dir="ltr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 32" fill="#151714"><path d="M0 8h8v24H0zM12 0h8v32h-8zM24 0h8v24h-8z" transform="translate(7 0) skewX(-13)"/></svg>Loom</a>
+<nav><a href="#workflow">How it works</a><a href="#start">Quick start</a></nav>
+<a class="lang" href="fa.html" lang="fa"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" fill="none" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12H22"/></svg>فارسی</a>
+<a class="git" href="https://github.com/erfuun/loom">GitHub ↗</a></header>
+<main><section class="hero"><div><small>Open source · MIT license</small>
+<h1>Build locally.<br>Stay in <em>control.</em></h1>
+<p>Turn a brief into a tested web app with specialized AI workers. Choose your AI tools, approve the scope, and inspect the results on your machine.</p><div class="actions"><a class="btn" href="#start">Get started <span>↓</span></a><a href="#workflow">How it works ↓</a></div></div>
+<img src="stack.svg" width="560" height="460" alt=""></section>
+<section id="workflow"><small>Scripted walkthrough</small><h2>From brief to working app</h2>
+<div class="steps"><button aria-pressed="true"><b>01</b> Brief</button><button aria-pressed="false"><b>02</b> Approval</button><button aria-pressed="false"><b>03</b> Build</button><button aria-pressed="false"><b>04</b> Checks</button><button aria-pressed="false"><b>05</b> Repair</button></div>
+<div aria-live="polite"><article ><div><h3>Book a campus radio booth</h3><p>Students need to reserve the campus radio booth for tomorrow. Loom asks what should happen if two students pick the same slot.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 01</span><br>Allow duplicate reservations?</aside></article><article hidden><div><h3>Agree on the booking rule</h3><p>The owner rejects duplicate bookings and approves a specific version of the plan. Changing that plan requires fresh approval.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 02</span><br>One reservation per time slot.</aside></article><article hidden><div><h3>Split up the work</h3><p>Specialized workers prepare the interface, service and tests against the approved plan. Loom brings their work together locally.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 03</span><br>Application ready for review.</aside></article><article hidden><div><h3>Catch a missing endpoint</h3><p>The example deliberately leaves out the health endpoint. The check fails and Loom sends the finding back for repair.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 04</span><br>Missing route  GET /health</aside></article><article hidden><div><h3>Repair and check again</h3><p>A worker adds the missing route. Loom runs the checks again. Once they pass, the source and evidence are ready for local review.</p></div><aside><span dir="ltr">loom / showcase &nbsp; 05</span><br>Passed  GET /health → 200</aside></article></div>
+</section>
+<section id="start"><small>Local setup</small><h2>Quick start</h2>
+<p>Use Node.js 24+, npm, Git and a running Docker daemon. Choose editor handoff or sign in to your AI client. Live AI runs may use account credits.</p>
+<div class="terminal"><div><span>Terminal</span><button id="copy" aria-live="polite" data-ok="Copied ✓" data-error="Select and copy manually">Copy commands</button></div><pre tabindex="0" dir="ltr"><code>git clone https://github.com/erfuun/loom.git
+cd loom
+npm ci
+npm ci --prefix app
+npm ci --prefix examples/studio
+npx playwright install chromium firefox webkit
+npm run loom -- doctor
+npm start</code></pre></div>
+<p>To try the scripted booking example without AI credits, run <code dir="ltr">npm run showcase</code> instead of the final command.</p>
+<a href="https://github.com/erfuun/loom#quick-start">Read the setup guide ↗</a></section></main>
+<footer><strong>Loom</strong><a href="https://github.com/erfuun/loom/blob/main/LICENSE">MIT ↗</a><a href="https://github.com/erfuun/loom">GitHub ↗</a></footer><script src="page.js"></script></body></html>
