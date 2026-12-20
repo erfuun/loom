@@ -28,8 +28,13 @@ test('AC-31 the controller rejects cross-layer imports, cycles, escapes and unch
     ['web/extra.ts', '// @ts-nocheck'],
     ['web/foo.js', ''],
     ['tests/missing.ts', 'test.skip("x",()=>{})'],
+    ['web/extra.ts', "import '../loom-locale.ts'"],
   ])
     assert.throws(() => architecture({ ...files, [path]: code }))
+  architecture({
+    ...files,
+    'server/extra.ts': "import { iranianContact } from '../loom-locale.ts'\nvoid iranianContact",
+  })
 })
 test('AC-34/40 dropped, duplicated, stale and incomplete results fail', async () => {
   const tests = plan(

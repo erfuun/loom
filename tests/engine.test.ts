@@ -230,3 +230,15 @@ test('AC-27 missing or changed captures fail closed', (t) => {
     /Changed screenshot/,
   )
 })
+
+test('lead validation allows empty value for click prepare actions but rejects empty fill', async () => {
+  const sample = (await fixture('lead', {})) as {
+    journeys: { prepare: { action: string; selector: string; value: string }[] }[]
+  }
+  const withEmptyClick = structuredClone(sample)
+  withEmptyClick.journeys[0].prepare = [{ action: 'click', selector: '#pick', value: '' }]
+  check('lead', withEmptyClick)
+  const withEmptyFill = structuredClone(sample)
+  withEmptyFill.journeys[0].prepare = [{ action: 'fill', selector: '#name', value: '' }]
+  assert.throws(() => check('lead', withEmptyFill), /Missing or invalid string/)
+})

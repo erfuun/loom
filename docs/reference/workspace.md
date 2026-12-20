@@ -75,7 +75,8 @@ to mirror a Loom project's stage, acceptance criteria (`AC-N`), and audit repair
 from `.loom/<project-id>/` into Thread's Kanban board without modifying `app/reference/`.
 Items are matched idempotently by title prefix (`[<project-id>]`), so reruns update
 statuses in place instead of creating duplicates. Pass `--url` to override
-`http://127.0.0.1:14311` or `--user` to select a Thread member.
+`http://127.0.0.1:14311` or `--user` to select a Thread member. Both Loom (`14310`) and
+Thread (`14311`) auto-refresh visible tabs so CLI updates appear without reloading.
 
 Run `npm run dashboard:test` for a synthetic Chromium handoff with a real
 build, repair, local deployments and recovery. The two containers use the
