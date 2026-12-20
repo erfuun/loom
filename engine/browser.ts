@@ -130,10 +130,21 @@ export async function browse(
       if (!hidden && !(await page.request.get(url + '/sitemap.xml', { maxRedirects: 0 })).ok())
         throw Error('Missing sitemap')
       const path = join(root, key + '-' + label + '.png')
-      const options = { fullPage: true, animations: 'disabled', caret: 'hide' } as const
-      const first = await page.screenshot({ ...options, path })
-      if (!first.equals(await page.screenshot(options)))
-        throw Error('Unstable rendering ' + key + ' ' + label)
+      // Use a single persistent caret-hiding style and one warm-up capture so Chromium
+      // does not flip sub-pixel corner AA or leave a touch tap-highlight overlay across shots.
+      const options = { fullPage: true, animations: 'disabled', caret: 'initial' } as const
+      const caretStyle = await page.addStyleTag({
+        content: '*, *::before, *::after { caret-color: transparent !important; }',
+      })
+      let first: Buffer
+      try {
+        await page.screenshot(options)
+        first = await page.screenshot({ ...options, path })
+        if (!first.equals(await page.screenshot(options)))
+          throw Error('Unstable rendering ' + key + ' ' + label)
+      } finally {
+        await caretStyle.evaluate((el) => el.parentNode?.removeChild(el))
+      }
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error('Horizontal overflow at ' + width)
       const result = await new AxeBuilder({ page })
