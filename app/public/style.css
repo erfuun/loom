@@ -874,6 +874,235 @@ pre {
 #aiProjects .aiConceptSummary {
   cursor: pointer;
 }
+#aiProjects .aiPreview {
+  margin-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+#aiProjects .aiPreviewBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#aiProjects .aiSegmented {
+  display: inline-flex;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 2px;
+  margin: 0;
+  gap: 2px;
+}
+#aiProjects .aiSegmented button {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px 11px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin: 0;
+}
+#aiProjects .aiSegmented button[aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+#aiProjects .aiDeviceFrame {
+  border: 1px solid #c9d8d3;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f5f3ee;
+  box-shadow: 0 4px 16px rgba(15, 52, 55, 0.07);
+}
+#aiProjects .aiDeviceFrame.mobile {
+  max-width: 390px;
+  margin-inline: auto;
+  width: 100%;
+  border-radius: 22px;
+  border-width: 2px;
+}
+#aiProjects .aiDeviceChrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: #e8efec;
+  border-bottom: 1px solid #d1dfd9;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+#aiProjects .aiDots {
+  display: inline-flex;
+  gap: 5px;
+}
+#aiProjects .aiDots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b8cbc4;
+  display: block;
+}
+#aiProjects .aiDeviceTitle {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+}
+#aiProjects .aiMockupFrame {
+  display: block;
+  width: 100%;
+  height: 460px;
+  border: 0;
+  background: #f5f3ee;
+}
+#aiProjects .aiMockupFrame.mobile {
+  height: 520px;
+}
+#aiProjects .aiMockupCanvas {
+  padding: 12px;
+  background: #f5f3ee;
+  color: #162022;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  display: grid;
+  gap: 10px;
+}
+#aiProjects .aiMockupCanvas .mCaption {
+  font-size: 0.72rem;
+  color: #5a696b;
+  padding-inline: 2px;
+}
+#aiProjects .aiMockupCanvas .mTop {
+  background: #0f3437;
+  color: #eef7f5;
+  padding: 9px 12px;
+  border-radius: 10px;
+  display: grid;
+  gap: 6px;
+}
+#aiProjects .aiMockupCanvas .mTopRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+#aiProjects .aiMockupCanvas .mSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+#aiProjects .aiMockupCanvas .mStack,
+#aiProjects .aiMockupCanvas .mCol {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#aiProjects .aiMockupCanvas .mCard {
+  background: #fff;
+  border: 1px solid #d9d4c7;
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: grid;
+  gap: 6px;
+  box-shadow: 0 1px 2px rgba(15, 52, 55, 0.04);
+}
+#aiProjects .aiMockupCanvas .mSide .mCard {
+  background: #fdfcf9;
+  border-color: #c9ddd6;
+}
+#aiProjects .aiMockupCanvas .mLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+}
+#aiProjects .aiMockupCanvas .mChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef5f2;
+  border: 1px solid #c9dfd7;
+  color: #0e5248;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+#aiProjects .aiMockupCanvas .mTop .mChip {
+  background: #ffffff1f;
+  color: #eef7f5;
+  border-color: #ffffff33;
+}
+#aiProjects .aiMockupCanvas .mCta {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 7px;
+  background: #0e6c5e;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+#aiProjects .aiMockupCanvas .mSearch {
+  display: block;
+  flex: 1 1 160px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #f7f8f7;
+  border: 1px solid #cfd8d5;
+  color: #5e6e70;
+  font-size: 0.72rem;
+}
+#aiProjects .aiMockupCanvas .mInput {
+  display: inline-block;
+  flex: 1 1 120px;
+  height: 22px;
+  border-radius: 6px;
+  background: #fbfcfa;
+  border: 1px solid #c9d4d0;
+}
+#aiProjects .aiMockupCanvas .mBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+#aiProjects .aiMockupCanvas .mWarn {
+  background: #fff0d4;
+  color: #8a4300;
+}
+#aiProjects .aiMockupCanvas .mTop .mWarn {
+  background: #ffe1a4;
+  color: #4a2b00;
+}
+#aiProjects .aiMockupCanvas .mOut {
+  background: #fdeceb;
+  color: #a3271e;
+}
+#aiProjects .aiMockupCanvas .mMeter {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+#aiProjects .aiMockupCanvas .mDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d8dfd9;
+  display: inline-block;
+}
+#aiProjects .aiMockupCanvas .mDot.on {
+  background: #16805a;
+}
+@media (max-width: 680px) {
+  #aiProjects .aiMockupCanvas .mSplit {
+    grid-template-columns: 1fr;
+  }
+}
 #aiProjects .aiRecommended {
   display: inline-block;
   margin-inline-start: 8px;

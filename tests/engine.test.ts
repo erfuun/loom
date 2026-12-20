@@ -184,6 +184,16 @@ test('AC-26 three structurally distinct concepts and bilingual sketches precede 
       }),
     /Distinct/,
   )
+  assert.throws(
+    () =>
+      check('experience', {
+        ...experience,
+        concepts: experience.concepts.map((c, i) =>
+          i === 0 ? { ...c, mockup: '<div><script>alert(1)</script></div>' } : c,
+        ),
+      }),
+    /Unsafe markup/,
+  )
   assert.throws(() => check('visual', { comparison: 'Fine', findings: [] }), /findings/)
 })
 test('AC-27 visual defects enter bounded repair and cannot earn release evidence', async (t) => {

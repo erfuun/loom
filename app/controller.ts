@@ -1,5 +1,6 @@
 import { dashboard } from '../engine/dashboard.ts'
 import type { project } from '../engine/flow.ts'
+import { buildWorkerMockupHtml, MOCKUP_CSP } from './mockup.ts'
 import { z } from 'zod'
 import { serve } from './reference/http.ts'
 import { Workspace } from './workspace.ts'
@@ -97,6 +98,25 @@ export function consoleServer(
         if (get && !action) return projects.detail(id)
         if (get && action === 'task') return { text: projects.task(id, query.get('key') ?? '') }
         if (get && action === 'capture') return projects.image(id, query.get('key') ?? '')
+        if (get && action === 'mockup') {
+          const conceptName = query.get('concept') ?? ''
+          const lang = query.get('lang') === 'fa' ? 'fa' : 'en'
+          const concept = projects
+            .detail(id)
+            .scope?.experience?.concepts?.find((c) => c.name === conceptName)
+          const mockup = concept?.mockup?.trim()
+          ensure(mockup, 'NOT_FOUND', 404)
+          return new Response(buildWorkerMockupHtml(mockup, lang), {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+              'X-Robots-Tag': 'noindex, nofollow',
+              'Content-Security-Policy': MOCKUP_CSP,
+            },
+          })
+        }
         if (post && action === 'create') return projects.create(id, body)
         if (post && action) return projects.act(id, action, body)
       }
