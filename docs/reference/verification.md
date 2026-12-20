@@ -110,7 +110,11 @@ Run `npm run showcase` to test generation without an AI account. Inspect the les
 directory printed by that command. Each scenario has 18 cells across Chromium,
 Firefox and WebKit at 375, 768 and 1440 CSS pixels in Persian and English. A first
 render is recorded separately. The controller compares paired captures and checks
-prior accepted captures when the reviewed design matches. Review scope changes
+prior accepted captures when the reviewed design matches. During each capture, `engine/browser.ts`
+keeps caret hiding in one persistent stylesheet (`caret: 'initial'`) and takes one warm-up
+screenshot before the strict byte-equality check so Chromium does not flip sub-pixel corner
+antialiasing or keep a lingering touch tap-highlight overlay across paired captures; real pixel
+flicker still fails with `Unstable rendering`. Review scope changes
 with the owner before implementing a new design. Never overwrite a reference to
 resolve an unexpected difference.
 
