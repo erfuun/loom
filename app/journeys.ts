@@ -181,9 +181,30 @@ async function journey(browser: Browser, cell: Cell, external?: string) {
         .getByRole('button', { name: lang === 'fa' ? 'ایجاد شاخهٔ کاری' : 'Create worktree' })
         .waitFor()
     }
+    let projectCapture: string | undefined
+    if (!thread && !external) {
+      await page.locator('#projectsLink').click()
+      await page.locator('#aiCreate input').fill('editor-demo')
+      await page
+        .locator('#aiCreate textarea')
+        .fill(lang === 'fa' ? 'مدیریت کتابخانه' : 'Library management')
+      await page.locator('#aiCreate button').click()
+      await page.locator('#aiLink').selectOption('0-42')
+      await page.locator('#aiProjects a[href="#issue/0-42"]').waitFor()
+      await page.locator('#aiRun').click()
+      await page.locator('[data-task^="product-"]:enabled').click()
+      await page.locator('#aiHandoff textarea[name=answer]').waitFor()
+      assert.equal(await page.locator('[data-task]').count(), 3)
+      projectCapture = await capture(page, prefix + '-project.png')
+      await page.reload()
+      await page.locator('[data-task^="research-"]').waitFor()
+      await page.locator('#aiProjects a[href="#issue/0-42"]').click()
+      await page.locator('.linkedAI').click()
+      await page.locator('.aiCard[href="#projects/editor-demo"]').waitFor()
+    }
     assert.deepEqual(errors, [])
     console.log('Passed', key)
-    return { ...cell, before, after, pendingMs, version: browser.version() }
+    return { ...cell, before, after, projectCapture, pendingMs, version: browser.version() }
   } catch (e) {
     await ctx.tracing.stop({ path: join(output, key + '-failure.zip') }).catch(() => {})
     throw Error(key + ' ' + String(e))

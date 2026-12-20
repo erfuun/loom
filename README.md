@@ -11,6 +11,14 @@ See [locale settings and delivery checks](docs/reference/persian.md).
 ## Local development workspace
 
 Run `npm run workspace` and `npm run tracker` after installing dependencies.
+Open [AI projects](http://127.0.0.1:14310/#projects) in Loom. Create a project
+such as `library-desk` with editor handoff, write a brief and choose Continue run.
+Open each worker task and submit the JSON returned by your editor. Continue
+through questions and the versioned review. Live provider runs require a
+separate confirmation and can consume account credits. You can also open an
+existing CLI project, link it to a tracked issue and inspect its evidence.
+See the [dashboard guide](docs/reference/workspace.md#ai-projects).
+Run `npm run dashboard:test` for an isolated browser and Docker rehearsal.
 See the [workspace guide](app/README.md) and [issue-to-repair tutorial](docs/tutorials/rehearsal.md).
 The existing workshop commands below remain available.
 

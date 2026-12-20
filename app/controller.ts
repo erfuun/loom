@@ -1,3 +1,5 @@
+import { dashboard } from '../engine/dashboard.ts'
+import type { project } from '../engine/flow.ts'
 import { z } from 'zod'
 import { serve } from './reference/http.ts'
 import { Workspace } from './workspace.ts'
@@ -39,7 +41,11 @@ function rehearsal() {
     return []
   }
 }
-export function consoleServer(root: string, config?: ConstructorParameters<typeof Workspace>[1]) {
+export function consoleServer(
+  root: string,
+  config?: ConstructorParameters<typeof Workspace>[1],
+  engine?: { base: string; hooks?: Parameters<typeof project>[1] },
+) {
   mkdirSync(root, { recursive: true })
   const lock = resolve(root, 'console.lock')
   if (existsSync(lock)) {
@@ -58,6 +64,14 @@ export function consoleServer(root: string, config?: ConstructorParameters<typeo
   }
   process.once('exit', release)
   const w = new Workspace(root, config)
+  const projects = dashboard(
+    engine?.base ??
+      (resolve(root) === resolve(import.meta.dirname, '../.loom/workspace')
+        ? resolve(root, '..')
+        : resolve(root, 'projects')),
+    () => w.list(),
+    engine?.hooks,
+  )
   const timer = setInterval(() => w.store.purge(), 86400000)
   timer.unref()
   const session = randomUUID()
@@ -76,6 +90,16 @@ export function consoleServer(root: string, config?: ConstructorParameters<typeo
         }
       }
       ensure(headers.cookie?.split('; ').includes('loom=' + session), 'SESSION_REQUIRED', 401)
+      if (get && p === '/api/ai') return projects.list()
+      const ai = p.match(/^\/api\/ai\/([a-z][a-z0-9-]{0,47})(?:\/([a-z]+))?$/)
+      if (ai) {
+        const [, id, action] = ai
+        if (get && !action) return projects.detail(id)
+        if (get && action === 'task') return { text: projects.task(id, query.get('key') ?? '') }
+        if (get && action === 'capture') return projects.image(id, query.get('key') ?? '')
+        if (post && action === 'create') return projects.create(id, body)
+        if (post && action) return projects.act(id, action, body)
+      }
       if (get && p === '/api/repos')
         return [
           { id: 0, name: 'Local rehearsal' },

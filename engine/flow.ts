@@ -43,6 +43,7 @@ type Scope = import('./delivery.ts').DeliveryScope & {
 }
 type State = {
   stage: string
+  waiting?: string[]
   answers: unknown[]
   calls: number
   release?: LiveProof & { source: string }
@@ -114,6 +115,7 @@ export function project(
       at: new Date().toISOString(),
     })
     transition('discovery', {
+      waiting: [],
       round: state.round + 1,
       visualProof: null,
       approval: null,
@@ -140,7 +142,7 @@ export function project(
         ? { provider: 'fixture' }
         : {
             provider:
-              role === 'visual'
+              role === 'visual' || state.provider === 'handoff'
                 ? 'handoff'
                 : process.env['LOOM_PROVIDER_' + role.toUpperCase()] || state.provider,
             model: process.env['LOOM_MODEL_' + role.toUpperCase()] || process.env.LOOM_MODEL || '',
@@ -170,8 +172,11 @@ export function project(
         JSON.stringify(schemas[role as keyof typeof schemas], null, 2),
     )
     const inbox = join(dir, 'answer.json')
-    if (route.provider === 'handoff' && !existsSync(inbox))
+    if (route.provider === 'handoff' && !existsSync(inbox)) {
+      state.waiting = [...new Set([...(state.waiting ?? []), key])]
+      save()
       throw Error('Complete ' + dir + '/task.md and save answer.json beside it.')
+    }
     const limit = Number(process.env.LOOM_MAX_CALLS || 30)
     if (!Number.isSafeInteger(limit) || state.calls >= limit)
       throw Error('Model call budget reached. Inspect usage before raising LOOM_MAX_CALLS.')
@@ -191,6 +196,8 @@ export function project(
             ),
       )
       write(out, { hash: digest(value), value })
+      state.waiting = state.waiting?.filter((k) => k !== key)
+      save()
       event('finish', { role, key })
       return value as Output<R>
     } catch (e) {
@@ -210,6 +217,9 @@ export function project(
     ) as unknown as { [K in R]: Output<K> }
   }
   async function run() {
+    expect('discovery', 'approved', 'building')
+    state.waiting = []
+    save()
     if (state.stage === 'discovery') {
       const brief = { idea: state.idea, answers: state.answers, round: state.round }
       const reports = await group(['product', 'experience', 'research'], brief)

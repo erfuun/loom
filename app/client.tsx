@@ -1,3 +1,4 @@
+import { Projects } from './projects.tsx'
 import { UnstyledButton } from '@mantine/core'
 import { mount } from './reference/components.tsx'
 import { decorate } from './reference/public/ui.ts'
@@ -26,6 +27,7 @@ function App() {
           </UnstyledButton>
         </div>
       </header>
+      <Projects />
       <div className="layout">
         <aside>
           <label data-icon="repo" htmlFor="repo">

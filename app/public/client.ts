@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { icon } from '../reference/public/ui.ts'
 import {
   init,
+  language,
   t,
   bind,
   localized,
@@ -435,6 +436,13 @@ export async function start() {
       hero.append(latest)
     }
     root.append(hero)
+    const linked = el(
+      'a',
+      () => (language === 'fa' ? 'پروژه‌های هوش مصنوعی مرتبط' : 'Linked AI projects'),
+      'linkedAI',
+    )
+    linked.href = '#projects/issue/' + c.id
+    root.append(linked)
     for (const [url, label] of [
       [c.url, 'View issue on GitHub'],
       [c.pr?.url, 'View pull request'],
@@ -579,6 +587,19 @@ export async function start() {
     $('tracker').href = 'http://127.0.0.1:' + session.trackerPort
     for (const r of await api('repos'))
       $('repo').add(localized(new Option('', r.id), () => (r.id ? r.name : t(r.name))))
+    function routeIssue() {
+      const match = location.hash.match(/^#issue\/((\d+)-\d+)$/)
+      if (!match) return false
+      selected = match[1]
+      $('repo').value = match[2]
+      $('search').value = ''
+      document.body.classList.add('open')
+      return true
+    }
+    window.addEventListener('hashchange', () => {
+      if (routeIssue()) void load()
+    })
+    routeIssue()
     await load()
   } catch (e) {
     notice(e instanceof Error ? e.message : String(e))

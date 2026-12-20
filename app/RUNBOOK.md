@@ -33,3 +33,22 @@ from a verified copy. Keep stopped containers until recovery is complete.
 Run the rehearsal only on a trusted Docker host. Test containers use private
 synthetic data. Logs expire at startup and daily. A project record deletion does
 not erase Git checkouts, third-party records or separate operator backups.
+
+## AI project recovery
+
+The default console shares .loom/ID with the CLI. A custom LOOM_HOME uses
+LOOM_HOME/projects for isolation. Back up the full project directory after
+runs stop, including state.json, dashboard.json, jobs, events, builds and
+visual evidence. Treat snapshots as private. Restore to the same path to
+preserve absolute artifact references. No destructive migration is required.
+Existing projects acquire dashboard metadata on first mutation.
+
+If an operation was interrupted, check the last events and actual Docker
+container status before retrying. A running project cannot accept another
+writer. Wait for the operator's process to exit. A lock whose process is
+gone is reclaimed on the next command. Do not discard active locks.
+Rollback restarts the previous local container with its own volume and
+checks health. Keep both volumes until recovery is confirmed. Data entered
+in the replacement volume is retained there and is not merged automatically.
+A failed restore attempts to restart the current container. Record the
+operator and reason, then inspect the local release events.

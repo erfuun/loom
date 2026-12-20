@@ -1,11 +1,11 @@
-import { verifyCaptures } from './visual.ts'
+import { acquire, delivery } from './actions.ts'
 import { resolve, join } from 'node:path'
-import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { project } from './flow.ts'
 import { command, clients } from './worker.ts'
 import { digest } from './protocol.ts'
-import { smoke, assemble, materialize } from './delivery.ts'
+
 import { terminal } from './terminal.ts'
 const { args: parsed, fa, say } = terminal()
 const [action = 'help', id, ...args] = parsed
@@ -20,7 +20,7 @@ const help = fa
  approve ID REVIEW_ID "OWNER"     ثبت تأیید مالک
  export ID DIRECTORY     دریافت کد
  deploy ID RELEASE_ID PORT     اجرای محلی
- rollback ID     بازگشت به نسخهٔ قبلی
+ rollback ID OPERATOR REASON     بازگشت به نسخهٔ قبلی
  stop ID     توقف`
   : `npm run loom -- COMMAND
   doctor
@@ -31,7 +31,7 @@ const help = fa
   approve ID REVIEW_ID "owner"      record approval of reviewed scope
   export ID DIRECTORY               copy verified source and CI
   deploy ID RELEASE_ID PORT         start on localhost only
-  rollback ID                       restore previous local container
+  rollback ID OPERATOR REASON                       restore previous local container
   stop ID                           stop current local container`
 async function main() {
   if (action === 'help') return console.log(help)
@@ -49,42 +49,11 @@ async function main() {
     throw Error('Use a lowercase project ID starting with a letter.')
   const root = resolve('.loom', id)
   mkdirSync(root, { recursive: true })
-  const lock = join(root, 'lock')
-  if (action !== 'status') {
-    if (existsSync(lock)) {
-      const pid = Number(readFileSync(lock, 'utf8'))
-      try {
-        process.kill(pid, 0)
-        throw Error('Project busy')
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'ESRCH') throw e
-      }
-      rmSync(lock)
-    }
-    writeFileSync(lock, String(process.pid), { flag: 'wx' })
-    process.on('exit', () => rmSync(lock, { force: true }))
-  }
+  if (action !== 'status') acquire(root)
   const flow = project(root, {
     report: (e) => console.log(e.type, e.role || e.stage || '', e.provider || ''),
   })
   const s = flow.state
-  const release = s.release && digest(s.release).slice(0, 12)
-  const docker = (...args: string[]) => command('docker', args)
-  if (
-    ['export', 'deploy'].includes(action) &&
-    s.stage === 'ready' &&
-    s.scope?.experience?.concepts
-  ) {
-    const review = s.visualHistory?.at(-1)
-    if (
-      !s.release ||
-      !review ||
-      review.source !== s.release.source ||
-      review.visual.findings.some((f) => f.severity === 'blocking')
-    )
-      throw Error('Missing current visual review')
-    verifyCaptures(review.captures)
-  }
   switch (action) {
     case 'new': {
       const [provider, ...words] = args
@@ -116,91 +85,13 @@ async function main() {
       break
     case 'status':
       break
-    case 'export': {
-      if (
-        !s.release ||
-        !s.files ||
-        !s.scope ||
-        s.stage !== 'ready' ||
-        !args[0] ||
-        digest(s.files) !== s.release.source
-      )
-        throw Error('A verified release and new directory are required')
-      const lockfile = readFileSync(join(s.release.dir, 'package-lock.json'), 'utf8')
-      if (digest(lockfile) !== s.release.lock) throw Error('Changed lockfile')
-      const files = assemble(s.files, s.scope)
-      for (const [name, content] of Object.entries(files))
-        if (!readFileSync(join(s.release.dir, name)).equals(Buffer.from(content)))
-          throw Error('Changed build. Verify again.')
-      mkdirSync(args[0])
-      materialize(args[0], { ...files, 'package-lock.json': lockfile })
-      console.log('Exported to', resolve(args[0]))
+    case 'export':
+    case 'deploy':
+    case 'stop':
+    case 'rollback':
+      await delivery(flow, action, args)
+      if (action === 'export') console.log('Exported to', resolve(args[0]))
       break
-    }
-    case 'deploy': {
-      const port = Number(args[1])
-      if (
-        s.stage !== 'ready' ||
-        !s.release ||
-        !release ||
-        args[0] !== release ||
-        !Number.isInteger(port) ||
-        port < 1024 ||
-        port > 65535
-      )
-        throw Error('Use current release ID and port 1024–65535')
-      const previous = s.releases.at(-1)
-      if (previous?.running) await docker('stop', previous.container)
-      let container: string | undefined
-      try {
-        container = await docker(
-          'run',
-          '-d',
-          '-p',
-          '127.0.0.1:' + port + ':3000',
-          '-v',
-          '/data',
-          s.release.image,
-        )
-        await smoke(container)
-      } catch (e) {
-        if (container) await docker('stop', container)
-        if (previous?.running) await docker('start', previous.container)
-        throw e
-      }
-      if (previous) previous.running = false
-      s.releases.push({ container, port, release, running: true })
-      flow.save()
-      flow.event('deployed', { release, port })
-      break
-    }
-    case 'stop': {
-      const current = s.releases.at(-1)
-      if (!current?.running) throw Error('No running release')
-      await docker('stop', current.container)
-      current.running = false
-      flow.save()
-      break
-    }
-    case 'rollback': {
-      const current = s.releases.at(-1),
-        previous = s.releases.at(-2)
-      if (!current || !previous) throw Error('No earlier local deployment')
-      if (current.running) await docker('stop', current.container)
-      try {
-        await docker('start', previous.container)
-        await smoke(previous.container)
-      } catch (e) {
-        await docker('stop', previous.container).catch(() => {})
-        if (current.running) await docker('start', current.container)
-        throw e
-      }
-      s.releases.pop()
-      previous.running = true
-      flow.save()
-      flow.event('rollback', { release: previous.release })
-      break
-    }
     default:
       throw Error(help)
   }

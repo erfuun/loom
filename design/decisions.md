@@ -71,3 +71,17 @@ that requires every path to succeed. Keep existing sequential journeys valid.
 Exclude arbitrary scripts, loops, distributed scheduling and live fulfillment.
 Use synthetic warehouse orders with no customer information, payments or
 shipping integrations. Existing language, privacy and approval rules apply.
+
+## Unified local dashboard
+
+Use the existing Loom dashboard as the entry point for AI projects and
+repository changes. Keep the engine's project files and the workspace's
+issue records authoritative. Link them by explicit local identifiers.
+Never use evidence from one to pass a gate in the other. Thread remains a
+separate reference application. Reserve erfuun/loom for Loom source with
+writes disabled. Generated projects stay local unless separately authorized.
+
+Default to editor handoff. Show provider routing, data destinations and
+possible account usage before any external worker run. Require separate
+operator authorization for those calls. Test with isolated handoffs and
+scripted responses. Do not spend credits or publish anything for this review.

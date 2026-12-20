@@ -34,3 +34,6 @@ const results = await Promise.allSettled([
   verify('warehouse:mutations'),
 ])
 for (const result of results) if (result.status === 'rejected') throw result.reason
+// The dashboard drives a second generated app through its entire browser matrix.
+// Reserve the browser and Docker capacity for it after the other suites finish.
+await verify('dashboard:test')

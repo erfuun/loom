@@ -1,0 +1,732 @@
+import { useState, useEffect, useSyncExternalStore, useRef, type FormEvent } from 'react'
+import type { ProjectDetail, ProjectList } from '../engine/dashboard.ts'
+import { language, digits, stamp } from './reference/public/locale.ts'
+const l = (fa: string, en: string) => (language === 'fa' ? fa : en)
+const label = (k: string) =>
+  (
+    ({
+      discovery: l('شناخت نیازها', 'Discovery'),
+      questions: l('پرسش‌ها', 'Questions'),
+      review: l('بررسی محدوده', 'Scope review'),
+      approved: l('تأیید شده', 'Approved'),
+      building: l('ساخت و آزمون', 'Build and test'),
+      blocked: l('متوقف شده', 'Blocked'),
+      ready: l('آمادهٔ تحویل', 'Ready'),
+      handoff: l('تحویل در ویرایشگر', 'Editor handoff'),
+      fixture: l('نمونهٔ آزمایشی', 'Scripted example'),
+      product: l('محصول', 'Product'),
+      experience: l('طراحی', 'Design'),
+      research: l('پژوهش', 'Research'),
+      lead: l('معماری', 'Architecture'),
+      web: l('رابط کاربری', 'Frontend'),
+      server: l('سرور', 'Backend'),
+      tests: l('آزمون', 'Tests'),
+      ops: l('عملیات', 'Operations'),
+      integrate: l('یکپارچه‌سازی', 'Integration'),
+      repair: l('اصلاح', 'Repair'),
+      audit: l('بازبینی', 'Audit'),
+      quality: l('کیفیت', 'Quality'),
+      start: l('شروع', 'Started'),
+      finish: l('پایان', 'Finished'),
+      failed: l('ناموفق', 'Failed'),
+      stage: l('مرحله', 'Stage'),
+      verification: l('راستی‌آزمایی', 'Verification'),
+      'repair-needed': l('نیاز به اصلاح', 'Repair required'),
+      run: l('ادامهٔ کار', 'Continue run'),
+      export: l('دریافت کد', 'Export source'),
+      deploy: l('اجرای محلی', 'Deploy locally'),
+      stop: l('توقف', 'Stop'),
+      rollback: l('بازگشت', 'Rollback'),
+      deployed: l('اجرا شد', 'Deployed'),
+      exported: l('ذخیره شد', 'Exported'),
+      stopped: l('متوقف شد', 'Stopped'),
+    }) as Record<string, string>
+  )[k] ?? k
+const subscribe = (refresh: () => void) => {
+  document.addEventListener('localechange', refresh)
+  window.addEventListener('hashchange', refresh)
+  return () => {
+    document.removeEventListener('localechange', refresh)
+    window.removeEventListener('hashchange', refresh)
+  }
+}
+const snapshot = () => language + location.hash
+function errorText(code: string) {
+  if (code === 'STALE' || code === 'BUSY')
+    return l(
+      'پروژه تغییر کرده یا در حال اجراست. تازه‌سازی کنید.',
+      'Project changed or busy. Refresh before continuing.',
+    )
+  if (code === 'INVALID_ANSWER')
+    return l('پاسخ با ساختار تعیین‌شده مطابقت ندارد.', 'Answer does not match the task schema.')
+  if (code === 'INTERRUPTED')
+    return l(
+      'اجرای پیشین قطع شد. وضعیت را بررسی و ادامه دهید.',
+      'Previous operation interrupted. Check progress before resuming.',
+    )
+  if (code === 'EXISTS') return l('این شناسه قبلاً استفاده شده است.', 'This ID is already in use.')
+  return (
+    l(
+      'عملیات کامل نشد. ورودی و وضعیت ابزار را بررسی کنید.',
+      'Operation did not complete. Check inputs and tool status.',
+    ) +
+    ' · ' +
+    code
+  )
+}
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const token = body ? (await (await fetch('/api/token')).json()).csrf : ''
+  const res = await fetch('/api/ai' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'x-csrf-token': token },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json()
+  if (!res.ok) throw Error(data.code)
+  return data
+}
+function fields(e: FormEvent<HTMLFormElement>) {
+  e.preventDefault()
+  return Object.fromEntries(new FormData(e.currentTarget))
+}
+function next(p: ProjectList['projects'][number]) {
+  if (p.running) return l('در حال اجرا', 'Running')
+  if (p.error) return errorText(p.error)
+  if (p.waiting.length) return l('پاسخ به وظایف', 'Answer tasks') + ' · ' + digits(p.waiting.length)
+  if (p.provider === 'fixture') return l('مشاهدهٔ نمونه', 'Inspect example')
+  return p.stage === 'ready'
+    ? l('مشاهدهٔ نتایج', 'View results')
+    : p.stage === 'review'
+      ? l('تصمیم مالک', 'Owner decision')
+      : p.stage === 'questions'
+        ? l('پاسخ به پرسش‌ها', 'Answer questions')
+        : p.stage === 'blocked'
+          ? l('بازنگری محدوده', 'Revise scope')
+          : label('run')
+}
+export function Projects() {
+  useSyncExternalStore(subscribe, snapshot)
+  const [section, id, issue] = location.hash.slice(1).split('/')
+  const active = section === 'projects'
+  const title = l('پروژه‌های هوش مصنوعی', 'AI projects')
+  return (
+    <>
+      <nav className="workspaceTabs" aria-label={l('فضای کار', 'Workspace')}>
+        <a href="#issues" aria-current={!active ? 'page' : undefined}>
+          {l('تغییرات مخزن', 'Repository changes')}
+        </a>
+        <a id="projectsLink" href="#projects" aria-current={active ? 'page' : undefined}>
+          {title}
+        </a>
+      </nav>
+      {active && (
+        <main id="aiProjects" className="ai" key={location.hash}>
+          <Panel id={id === 'issue' ? '' : id || ''} issue={issue} title={title} />
+        </main>
+      )}
+    </>
+  )
+}
+function Panel({ id, issue, title }: { id: string; issue?: string; title: string }) {
+  const [index, setIndex] = useState<ProjectList>()
+  const [p, set] = useState<ProjectDetail>()
+  const [err, fail] = useState('')
+  const [sending, send] = useState(false)
+  const [task, view] = useState({ key: '', text: '' })
+  const [more, expand] = useState(false)
+  const [image, show] = useState('')
+  const epoch = useRef(0)
+  const base = '/' + id
+  async function refresh() {
+    const n = ++epoch.current
+    try {
+      await fetch('/api/session')
+      const list = await request<ProjectList>('')
+      const project = id ? await request<ProjectDetail>(base) : undefined
+      if (n === epoch.current) {
+        setIndex(list)
+        set(project)
+        fail('')
+      }
+    } catch (e) {
+      if (n === epoch.current) fail((e as Error).message)
+    }
+  }
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    void refresh()
+    return () => {
+      epoch.current++
+    }
+  }, [id])
+  useEffect(() => {
+    if (!sending && (p?.running || (!id && index?.projects.some((x) => x.running)))) {
+      const timer = setTimeout(refresh, 1200)
+      return () => clearTimeout(timer)
+    }
+  }, [index, p, sending, id])
+  async function act(action: string, data: Record<string, unknown> = {}, createId = '') {
+    if (sending) return
+    const n = ++epoch.current
+    send(true)
+    fail('')
+    try {
+      const result = await request<ProjectDetail>(
+        '/' + (createId || id) + '/' + action,
+        p ? { ...data, version: p.version } : data,
+      )
+      if (n !== epoch.current) return
+      if (createId) {
+        location.hash = 'projects/' + createId
+        return
+      }
+      set(result)
+      view({ key: '', text: '' })
+      show('')
+    } catch (e) {
+      if (n === epoch.current) fail((e as Error).message)
+    } finally {
+      send(false)
+    }
+  }
+  const tabs = index?.projects.filter((row) => !issue || row.issue === issue)
+  const live = p?.routes.some((r) => r.provider !== 'handoff')
+  const locked = sending || p?.running
+  const run =
+    p && ['discovery', 'approved', 'building'].includes(p.stage) && p.provider !== 'fixture'
+  const confirm = (action: string, data: Record<string, unknown> = {}) => {
+    if (
+      p &&
+      window.confirm(
+        label(action) +
+          ' · ' +
+          id +
+          ' · ' +
+          (action === 'rollback' ? p.releases.at(-2)?.release : p.release),
+      )
+    )
+      void act(action, { ...data, confirm: p.version })
+  }
+  return (
+    <>
+      <div className="aiLine">
+        {id || issue ? <a href="#projects">‹ {title}</a> : <h1>{title}</h1>}
+        <button type="button" disabled={sending} onClick={refresh}>
+          {l('تازه‌سازی', 'Refresh')}
+        </button>
+      </div>
+      {err && (
+        <div role="alert" className="bad">
+          {errorText(err)}
+        </div>
+      )}
+      {!index && !err && <p role="status">{l('در حال بارگذاری…', 'Loading…')}</p>}
+      {index && !id && (
+        <div className="aiGrid">
+          <section>
+            <h2>
+              {issue ? (
+                <a href={'#issue/' + issue}>
+                  {l('درخواست', 'Issue')} <bdi>{issue}</bdi>
+                </a>
+              ) : (
+                l('پروژه‌های محلی', 'Local projects')
+              )}{' '}
+              · {digits(tabs?.length)}
+            </h2>
+            {!tabs?.length && (
+              <p>
+                {l(
+                  'پروژه‌ای پیدا نشد. برای اتصال، پروژه را باز کنید.',
+                  'No matching projects. Open a project to link it.',
+                )}
+              </p>
+            )}
+            {tabs?.map((row) => (
+              <a className="aiCard" key={row.id} href={'#projects/' + row.id}>
+                <div className="aiLine">
+                  <bdi>{row.id}</bdi>
+                  <small>{label(row.stage)}</small>
+                </div>
+                <span dir="auto">{row.idea}</span>
+                <small>
+                  {label(row.provider)} · {next(row)} · {stamp(row.updated)}
+                </small>
+              </a>
+            ))}
+          </section>
+          <section className="aiCreate">
+            <h2>{l('پروژهٔ تازه', 'New project')}</h2>
+            <form
+              id="aiCreate"
+              onSubmit={(e) => {
+                const { project, ...data } = fields(e)
+                void act('create', data, String(project))
+              }}
+            >
+              <label>
+                {l('شناسهٔ انگلیسی پروژه', 'Project ID')}
+                <input
+                  name="project"
+                  dir="ltr"
+                  pattern="[a-z]([a-z0-9]|-){0,47}"
+                  required
+                  placeholder="my-project"
+                />
+              </label>
+              <label>
+                {l('چه چیزی، برای چه کسی و با چه هدفی؟', 'What should we build, for whom and why?')}
+                <textarea dir="auto" name="idea" maxLength={8000} required />
+              </label>
+              <label>
+                {l('روش اجرا', 'Provider')}
+                <select name="provider">
+                  {index.providers.map((k) => (
+                    <option value={k} key={k}>
+                      {label(k)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>
+                {l(
+                  'ایجاد پروژه به‌تنهایی هیچ درخواستی به مدل نمی‌فرستد.',
+                  'Creating a project sends no model requests.',
+                )}
+              </small>
+              <button type="submit" className="primary" disabled={sending}>
+                {l('ایجاد پروژه', 'Create project')}
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+      {index && p && (
+        <>
+          <div
+            className="hero"
+            data-version={p.version}
+            data-stage={p.stage}
+            data-running={p.running}
+            data-error={p.error || ''}
+          >
+            <div className="aiLine">
+              <bdi>{p.id}</bdi>
+              <span>
+                {label(p.provider)} · {label(p.stage)}
+              </span>
+            </div>
+            <h1 dir="auto">{p.idea}</h1>
+            <div role="status">
+              {next(p)} · {l('دور', 'Round')} {digits(p.round)} · {l('اصلاح', 'Repairs')}{' '}
+              {digits(p.attempt)}
+            </div>
+          </div>
+          <div className="aiGrid">
+            <div>
+              {p.failure?.map((f, i) => (
+                <p className="bad" key={String(i) + f}>
+                  {f}
+                </p>
+              ))}
+              {p.stage === 'questions' && (
+                <section>
+                  <h2>{label('questions')}</h2>
+                  {p.pending?.map((q) => (
+                    <div className="aiPrompt" key={q.question}>
+                      <strong dir="auto">{q.question}</strong>
+                      <p dir="auto">{q.impact}</p>
+                      <ul>
+                        {q.options.map((option) => (
+                          <li dir="auto" key={option}>
+                            {option}
+                          </li>
+                        ))}
+                      </ul>
+                      <small>
+                        {l('پیشنهاد', 'Recommendation')} · <bdi>{q.recommendation}</bdi>
+                      </small>
+                    </div>
+                  ))}
+                </section>
+              )}
+              {p.scope && (
+                <section>
+                  <h2>{l('مسیرهای طراحی', 'Design directions')}</h2>
+                  {p.scope.experience?.concepts?.map((c) => (
+                    <details key={c.name}>
+                      <summary>
+                        {c.name === p.scope?.experience.recommended ? '★ ' : ''}
+                        {c.name} · {c[language]}
+                      </summary>
+                      <dl>
+                        {Object.entries({
+                          navigation: l('پیمایش', 'Navigation'),
+                          desktop: l('رایانه', 'Desktop'),
+                          mobile: l('موبایل', 'Mobile'),
+                          interaction: l('تعامل', 'Interaction'),
+                          typography: l('تایپوگرافی', 'Typography'),
+                          tradeoff: l('محدودیت', 'Tradeoff'),
+                        }).map(([k, name]) => (
+                          <div key={k}>
+                            <dt>{name}</dt>
+                            <dd dir="auto">{c[k]}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </details>
+                  ))}
+                  <p dir="auto">{p.scope.experience?.rationale}</p>
+                  {p.design &&
+                    Object.entries({
+                      spec: l('مشخصات', 'Specification'),
+                      plan: l('برنامهٔ اجرا', 'Implementation plan'),
+                      contract: l('قرارداد فنی', 'Technical contract'),
+                      risks: l('ریسک‌ها', 'Risks'),
+                    }).map(([key, name]) => (
+                      <details key={key}>
+                        <summary>{name}</summary>
+                        <p className="aiProse" dir="auto">
+                          {p.design?.[key as keyof typeof p.design]}
+                        </p>
+                      </details>
+                    ))}
+                  <details id="aiScope">
+                    <summary>
+                      {l('محدوده، معماری و مسیرهای آزمون', 'Full scope, architecture and journeys')}
+                    </summary>
+                    <textarea
+                      readOnly
+                      aria-label={l('جزئیات', 'Details')}
+                      dir="auto"
+                      value={JSON.stringify(p.scope, null, 2)}
+                    />
+                  </details>
+                  <p>
+                    {l('شناسهٔ بررسی', 'Review ID')} <code id="reviewId">{p.review}</code>
+                  </p>
+                  {p.stage === 'review' && p.provider !== 'fixture' && (
+                    <form
+                      id="aiApprove"
+                      onSubmit={(e) => {
+                        const data = fields(e)
+                        if (window.confirm(l('تأیید محدوده', 'Approve scope') + ' · ' + p.review))
+                          void act('approve', { ...data, review: p.review })
+                      }}
+                    >
+                      <label>
+                        {l('نام مالک', 'Owner alias')}
+                        <input required name="owner" />
+                      </label>
+                      <button className="primary" disabled={locked} type="submit">
+                        {l('تأیید محدوده', 'Approve scope')} · {p.review}
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {p.waiting.length > 0 && (
+                <section>
+                  <h2>{l('وظایف در انتظار پاسخ', 'Pending handoffs')}</h2>
+                  {p.waiting.map((key) => (
+                    <button
+                      type="button"
+                      disabled={locked}
+                      key={key}
+                      data-task={key}
+                      onClick={async () => {
+                        view({ key, text: '' })
+                        try {
+                          const answer = await request<{ text: string }>(base + '/task?key=' + key)
+                          view((old) => (old.key === key ? { key, text: answer.text } : old))
+                        } catch (e) {
+                          fail((e as Error).message)
+                        }
+                      }}
+                    >
+                      {label(key.split('-')[0])} · <bdi>{key}</bdi>
+                    </button>
+                  ))}
+                  {task.text && (
+                    <form
+                      key={task.key}
+                      id="aiHandoff"
+                      onSubmit={(e) => void act('handoff', { ...fields(e), key: task.key })}
+                    >
+                      <textarea
+                        readOnly
+                        aria-label={l('جزئیات', 'Details')}
+                        dir="auto"
+                        value={task.text}
+                      />
+                      <label>
+                        {l('پاسخ JSON', 'JSON answer')}
+                        <textarea name="answer" dir="ltr" required />
+                      </label>
+                      <button type="submit" disabled={locked}>
+                        {l('ثبت پاسخ', 'Submit answer')}
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {run && (
+                <section>
+                  <h2>{l('اجرای گردش کار', 'Workflow run')}</h2>
+                  {live && (
+                    <>
+                      <p>
+                        {l(
+                          'اطلاعات پروژه و کد ممکن است به ابزارهای زیر ارسال شوند و اعتبار مصرف کنند.',
+                          'Project context and source may be sent to these providers and consume credits.',
+                        )}
+                      </p>
+                      <ul>
+                        {p.routes.map((r) => (
+                          <li key={r.role}>
+                            {label(r.role)} · {r.provider} {r.model}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  <button
+                    id="aiRun"
+                    className="primary"
+                    type="button"
+                    disabled={locked}
+                    onClick={() => {
+                      if (
+                        !live ||
+                        window.confirm(
+                          l(
+                            'اجازهٔ استفاده از ابزارهای فهرست‌شده برای این اجرا؟',
+                            'Authorize listed providers for this run?',
+                          ),
+                        )
+                      )
+                        void act('run', live ? { consent: p.version } : {})
+                    }}
+                  >
+                    {locked ? l('در حال اجرا…', 'Running…') : label('run')}
+                  </button>
+                </section>
+              )}
+              {p.provider !== 'fixture' && (
+                <section>
+                  <form id="aiAnswer" key={p.round} onSubmit={(e) => void act('answer', fields(e))}>
+                    <label>
+                      {p.stage === 'questions'
+                        ? l('پاسخ شما', 'Your answers')
+                        : l(
+                            'بازنگری محدوده و شروع دور جدید',
+                            'Revise scope and begin another round',
+                          )}
+                      <textarea name="answer" dir="auto" required />
+                    </label>
+                    <button type="submit" disabled={locked}>
+                      {l('ثبت و بازگشت به بررسی', 'Submit for review')}
+                    </button>
+                  </form>
+                </section>
+              )}
+              {p.release && (
+                <section>
+                  <h2>
+                    {l('شواهد آزمون', 'Test evidence')} · {digits(p.cases?.length)}
+                  </h2>
+                  <p dir="ltr">{p.health}</p>
+                  <details>
+                    <summary>{l('کنترل کیفیت', 'Quality checks')}</summary>
+                    <textarea
+                      readOnly
+                      aria-label={l('جزئیات', 'Details')}
+                      value={JSON.stringify(p.checks, null, 2)}
+                    />
+                  </details>
+                  {p.cases?.map((c) => (
+                    <details key={c.key}>
+                      <summary>
+                        <bdi>{c.key}</bdi>
+                      </summary>
+                      {c.decision && (
+                        <p>
+                          {l('مسیر', 'Route')} · <bdi>{c.decision}</bdi>
+                        </p>
+                      )}
+                      {c.joined && (
+                        <p>
+                          {l('اجرای هم‌زمان تأیید شد', 'Verified parallel join')} ·{' '}
+                          <bdi>{c.overlap.join(' + ')}</bdi>
+                        </p>
+                      )}
+                      {c.steps?.map((step) => (
+                        <div key={step.step} className="aiLine">
+                          <code>{step.write}</code>
+                          <span>
+                            {digits(step.attempts)} {l('تلاش', 'attempts')}
+                          </span>
+                        </div>
+                      ))}
+                      {c.persisted && (
+                        <small>{l('ماندگاری داده تأیید شد', 'Persistence verified')}</small>
+                      )}
+                    </details>
+                  ))}
+                  <label>
+                    {l('تصویر آزمون', 'Test screenshot')}
+                    <select id="aiCapture" value={image} onChange={(e) => show(e.target.value)}>
+                      <option value="">—</option>
+                      {p.captures.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {image && (
+                    <img
+                      alt={image}
+                      src={'/api/ai/' + id + '/capture?key=' + encodeURIComponent(image)}
+                    />
+                  )}
+                </section>
+              )}
+            </div>
+            <div>
+              <section>
+                <h2>{l('درخواست مرتبط', 'Linked issue')}</h2>
+                {p.issue && (
+                  <a href={'#issue/' + p.issue}>
+                    <bdi>{p.issue}</bdi>
+                  </a>
+                )}
+                <select
+                  aria-label={l('انتخاب درخواست', 'Choose issue')}
+                  id="aiLink"
+                  value={p.issue ?? ''}
+                  disabled={locked}
+                  onChange={(e) => void act('link', { issue: e.target.value })}
+                >
+                  <option value="">{l('بدون اتصال', 'Unlinked')}</option>
+                  {index.issues.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </section>
+              {(p.release || p.releases.length > 0) && (
+                <section>
+                  <h2>{l('تحویل محلی', 'Local delivery')}</h2>
+                  {p.release && (
+                    <>
+                      <code id="releaseId">{p.release}</code>
+                      <button
+                        disabled={locked}
+                        type="button"
+                        id="aiExport"
+                        hidden={!!p.exported}
+                        onClick={() => confirm('export')}
+                      >
+                        {label('export')}
+                      </button>
+                      {p.exported && (
+                        <p dir="ltr" id="aiExported">
+                          {p.exported}
+                        </p>
+                      )}
+                      <form
+                        id="aiDeploy"
+                        onSubmit={(e) => confirm('deploy', { ...fields(e), release: p.release })}
+                      >
+                        <label>
+                          {l('درگاه محلی', 'Local port')}
+                          <input
+                            type="number"
+                            name="port"
+                            required
+                            min="1024"
+                            max="65535"
+                            defaultValue="3000"
+                          />
+                        </label>
+                        <button type="submit" disabled={locked}>
+                          {label('deploy')}
+                        </button>
+                      </form>
+                    </>
+                  )}
+                  {p.releases.map((r, i) => (
+                    <p key={r.release + String(i)}>
+                      <bdi>
+                        {r.release} · {r.port}
+                      </bdi>
+                      {r.running && (
+                        <a href={'http://127.0.0.1:' + r.port} target="_blank" rel="noreferrer">
+                          {l('مشاهدهٔ برنامه', 'Open app')}
+                        </a>
+                      )}
+                    </p>
+                  ))}
+                  {p.releases.at(-1)?.running && (
+                    <button
+                      disabled={locked}
+                      id="aiStop"
+                      type="button"
+                      onClick={() => confirm('stop')}
+                    >
+                      {label('stop')}
+                    </button>
+                  )}
+                  {p.releases.length > 1 && (
+                    <form id="aiRollback" onSubmit={(e) => confirm('rollback', fields(e))}>
+                      <label>
+                        {l('مسئول', 'Operator')}
+                        <input required name="operator" />
+                      </label>
+                      <label>
+                        {l('علت بازگشت', 'Rollback reason')}
+                        <input required name="reason" />
+                      </label>
+                      <button type="submit" disabled={locked}>
+                        {label('rollback')}
+                      </button>
+                    </form>
+                  )}
+                </section>
+              )}
+              <section>
+                <h2>{l('تاریخچهٔ اجرا', 'Run history')}</h2>
+                <small>
+                  {digits(p.calls)} {l('فراخوانی', 'calls')}
+                </small>
+                <ol>
+                  {p.events
+                    .slice()
+                    .reverse()
+                    .slice(0, more ? undefined : 12)
+                    .map((event, i) => (
+                      <li key={event.at + String(i)}>
+                        <strong>
+                          {[event.type, event.role, event.stage]
+                            .filter(Boolean)
+                            .map((k) => label(String(k)))
+                            .join(' · ')}
+                        </strong>
+                        <small>
+                          {event.provider && label(event.provider)} {stamp(event.at)}
+                        </small>
+                        {event.detail && <p dir="auto">{event.detail}</p>}
+                      </li>
+                    ))}
+                </ol>
+                {p.events.length > 12 && (
+                  <button type="button" onClick={() => expand(!more)}>
+                    {more ? l('کمتر', 'Show less') : l('نمایش همه', 'Show all')}
+                  </button>
+                )}
+              </section>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  )
+}

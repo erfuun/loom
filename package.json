@@ -24,6 +24,7 @@
     "verify": "npm run quality && npm test && node scripts/loom.ts verify && node scripts/acceptance.ts",
     "loom": "node engine/cli.ts",
     "warehouse:mutations": "node scripts/warehouse-mutations.ts",
+    "dashboard:test": "node app/reference/bundle.ts && node scripts/dashboard.ts",
     "warehouse": "node engine/showcase.ts --warehouse",
     "showcase": "node engine/showcase.ts",
     "interview": "node scripts/loom.ts interview"

@@ -104,7 +104,11 @@ export function serve(root: URL, api: (route: Route) => unknown) {
       req.setEncoding('utf8')
       for await (const chunk of req) {
         raw += chunk
-        requireThat(raw.length <= 65536, 413, 'BODY_TOO_LARGE')
+        requireThat(
+          raw.length <= (/^\/api\/ai\/[a-z0-9-]+\/handoff$/.test(p) ? 4000000 : 65536),
+          413,
+          'BODY_TOO_LARGE',
+        )
       }
       let body: Record<string, unknown> = {}
       try {
@@ -121,7 +125,11 @@ export function serve(root: URL, api: (route: Route) => unknown) {
         headers: req.headers,
         res,
       })
-      return send(res.statusCode, result)
+      return send(
+        res.statusCode,
+        result,
+        Buffer.isBuffer(result) ? 'image/png' : 'application/json',
+      )
     } catch (e) {
       const known = e instanceof Error && 'status' in e && typeof e.status === 'number'
       const status = known ? Number(e.status) : 500

@@ -102,3 +102,15 @@ restore service, check data and log the outcome. No remote rollout in this scope
    Test completion orders and deliberately broken implementations.
 3. AC-44. Derive required cases before running the matrix, validate path
    evidence, document the example and run the complete local verification gate.
+
+## Unified local dashboard
+
+1. AC-45 and AC-46. Connect the existing console to engine projects through
+   typed local operations. Add project navigation, issue links, discovery,
+   provider consent and versioned review screens.
+2. AC-47. Share execution and locking between CLI and dashboard. Add
+   progress, validated editor handoff, repair history and restart recovery.
+3. AC-48. Reuse release verification and local delivery operations. Provide
+   scoped access to evidence and confirmed actions with an audit trail.
+4. AC-49. Run isolated end-to-end and failure scenarios and the full release
+   gate. Keep real GitHub, paid providers and external deployment out of tests.
