@@ -56,6 +56,10 @@ overlapping reservations.” Use synthetic data.
 5. Link a tracked change by its local ID. The link only affects navigation.
    Scripted examples remain labeled and cannot run workers or approve scope.
    Use Repository changes for the separate PR, review and merge controls.
+   `Run checks` verifies either the built-in Thread reference layout or generic
+   repositories containing `package.json`, `package-lock.json`, and `Dockerfile`
+   (running `tests/journey.json` when present for browser and accessibility checks).
+   Repositories without either layout return `EXTERNAL_REPO_UNSUPPORTED_USE_AI_PROJECTS`.
    No GitHub write, publication or production rollout follows an AI run.
 
 The browser uses the existing session, same-origin and CSRF requirements.

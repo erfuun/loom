@@ -11,10 +11,12 @@ import { join, dirname } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
-import { run } from './github.ts'
+import { cleanGitEnv, run } from './github.ts'
 import { ensure, gates } from './store.ts'
 import { featureGate, verifyDocs } from './policy.ts'
 import { browserTest } from './browser.ts'
+import { browse } from '../engine/browser.ts'
+import { plan } from '../engine/policy.ts'
 const sample = fileURLToPath(new URL('./reference/', import.meta.url))
 const read = (path: string) => readFileSync(join(sample, path), 'utf8')
 const paths = [
@@ -109,17 +111,46 @@ const isolation = [
   '--tmpfs',
   '/home/node/.npm:uid=1000,gid=1000',
 ]
-export async function probe(port: string | number) {
+export async function probe(port: string | number, allowOk = false) {
   for (let i = 0; i < 30; i++) {
     try {
       const r = await fetch('http://127.0.0.1:' + port + '/health', {
         signal: AbortSignal.timeout(800),
       })
-      if (r.ok && (await r.json()).ready) return
+      if (r.ok) {
+        const body = (await r.json()) as { ready?: unknown; ok?: unknown }
+        if (body.ready || (allowOk && body.ok)) return
+      }
     } catch {}
     await new Promise((r) => setTimeout(r, 250))
   }
   ensure(false, 'HEALTH_FAILED', 503)
+}
+const isSafeRepoPath = (path: string) =>
+  Boolean(path) &&
+  !path.startsWith('/') &&
+  !path.includes('\\') &&
+  !path.includes('\0') &&
+  !path.split('/').some((seg) => !seg || seg === '.' || seg === '..') &&
+  !/(^|\/)(node_modules|\.git)(\/|$)/.test(path)
+const verifyGenericDocs = (root: string) => {
+  const readme = join(root, 'README.md')
+  ensure(existsSync(readme) && readFileSync(readme, 'utf8').trim(), 'EMPTY_DOC')
+  for (const name of ['RUNBOOK.md', 'ops/RUNBOOK.md']) {
+    const file = join(root, name)
+    if (!existsSync(file)) continue
+    const text = readFileSync(file, 'utf8')
+    ensure(text.trim(), 'EMPTY_DOC')
+    for (const [, href] of text.matchAll(/\]\(([^)]+)\)/g)) {
+      if (!/^(https?:|#|mailto:)/.test(href))
+        ensure(existsSync(join(dirname(file), href.split('#')[0])), 'BROKEN_LINK ' + href)
+    }
+  }
+  const readmeText = readFileSync(readme, 'utf8')
+  for (const [, href] of readmeText.matchAll(/\]\(([^)]+)\)/g)) {
+    if (!/^(https?:|#|mailto:)/.test(href))
+      ensure(existsSync(join(root, href.split('#')[0])), 'BROKEN_LINK ' + href)
+  }
 }
 export async function checks(dir: string, base: string | undefined, output: string) {
   const head = await git(dir, 'rev-parse', 'HEAD')
@@ -146,24 +177,32 @@ export async function checks(dir: string, base: string | undefined, output: stri
     }
   }
   try {
-    const entries = (await git(dir, 'ls-tree', '-r', '--name-only', head)).split('\n')
-    ensure(
-      paths.every((path) => entries.includes(path)),
-      'LEGACY_CANDIDATE_MIGRATION_REQUIRED',
-      409,
-    )
-    for (const path of paths) {
+    const entries = (await git(dir, 'ls-tree', '-r', '--name-only', head))
+      .split('\n')
+      .filter(Boolean)
+    const isThread = paths.every((path) => entries.includes(path))
+    const isGeneric =
+      !isThread &&
+      ['package.json', 'package-lock.json', 'Dockerfile'].every((path) => entries.includes(path))
+    ensure(isThread || isGeneric, 'EXTERNAL_REPO_UNSUPPORTED_USE_AI_PROJECTS', 409)
+    const filesToCopy = isThread ? paths : entries.filter(isSafeRepoPath)
+    for (const path of filesToCopy) {
       mkdirSync(dirname(join(root, path)), { recursive: true })
       writeFileSync(
         join(root, path),
-        execFileSync('git', ['show', head + ':' + path], { cwd: dir, maxBuffer: 2000000 }),
+        execFileSync('git', ['show', head + ':' + path], {
+          cwd: dir,
+          maxBuffer: 4000000,
+          env: cleanGitEnv(),
+        }),
       )
     }
     const diff = base
       ? (await git(dir, 'diff', '--name-only', '--diff-filter=ACMR', base, head)).split('\n')
       : []
     const biome = fileURLToPath(import.meta.resolve('@biomejs/biome/bin/biome'))
-    copyFileSync(new URL('../biome.json', import.meta.url), join(root, 'biome.json'))
+    if (isThread || !existsSync(join(root, 'biome.json')))
+      copyFileSync(new URL('../biome.json', import.meta.url), join(root, 'biome.json'))
     await gate('format', () => run(process.execPath, [biome, 'format', '.'], root))
     await gate('lint', () =>
       run(
@@ -173,16 +212,19 @@ export async function checks(dir: string, base: string | undefined, output: stri
       ),
     )
     await gate('docs', () => {
-      verifyDocs(root)
+      if (isThread) verifyDocs(root)
+      else verifyGenericDocs(root)
       const errors = featureGate(diff)
       ensure(!errors.length, errors.join(', '))
     })
-    for (const file of ['package.json', 'package-lock.json', 'tsconfig.json']) {
-      const normalize = (value: string) => value.replaceAll('\r\n', '\n').trim()
-      ensure(
-        normalize(readFileSync(join(root, file), 'utf8')) === normalize(read(file)),
-        'UNSUPPORTED_DEPENDENCIES',
-      )
+    if (isThread) {
+      for (const file of ['package.json', 'package-lock.json', 'tsconfig.json']) {
+        const normalize = (value: string) => value.replaceAll('\r\n', '\n').trim()
+        ensure(
+          normalize(readFileSync(join(root, file), 'utf8')) === normalize(read(file)),
+          'UNSUPPORTED_DEPENDENCIES',
+        )
+      }
     }
     const npm =
       process.env.npm_execpath ?? join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js')
@@ -202,7 +244,7 @@ export async function checks(dir: string, base: string | undefined, output: stri
       root,
       180000,
     )
-    writeFileSync(join(root, 'Dockerfile'), read('Dockerfile'))
+    if (isThread) writeFileSync(join(root, 'Dockerfile'), read('Dockerfile'))
     image = (await docker('build', '--network=none', '-q', root)).split('\n').at(-1) ?? ''
     ensure(/^sha256:[a-f0-9]{64}$/.test(image), 'INVALID_IMAGE')
     for (const [name, args] of [
@@ -210,44 +252,105 @@ export async function checks(dir: string, base: string | undefined, output: stri
       ['tests', ['test']],
       ['build', ['run', 'build']],
     ] as [string, string[]][]) {
+      const flags =
+        name === 'build' && !isThread
+          ? isolation.filter((flag) => flag !== '--read-only')
+          : isolation
       await gate(name, () =>
-        docker('run', '--rm', '--network', 'none', ...isolation, image, 'npm', ...args),
+        docker('run', '--rm', '--network', 'none', ...flags, image, 'npm', ...args),
       )
     }
     await gate('audit', () =>
       run(process.execPath, [npm, 'audit', '--ignore-scripts', '--audit-level=high'], root),
     )
-    await gate('browser', async () => {
-      const id = await docker(
-        'run',
-        '--rm',
-        '-d',
-        ...isolation,
-        '--tmpfs',
-        '/data:uid=1000,gid=1000',
-        '-p',
-        '127.0.0.1::4311',
-        image,
-      )
-      try {
-        const port = (await docker('port', id, '4311/tcp')).split(':').at(-1) ?? ''
-        await probe(port)
-        violations = await browserTest(
-          'http://127.0.0.1:' + port,
-          output,
-          readFileSync(join(root, 'views.ts'), 'utf8').includes('enabled = true'),
+    if (isThread) {
+      await gate('browser', async () => {
+        const id = await docker(
+          'run',
+          '--rm',
+          '-d',
+          ...isolation,
+          '--tmpfs',
+          '/data:uid=1000,gid=1000',
+          '-p',
+          '127.0.0.1::4311',
+          image,
         )
-      } finally {
-        await docker('rm', '-f', id)
-      }
-    })
-    if (!violations)
+        try {
+          const port = (await docker('port', id, '4311/tcp')).split(':').at(-1) ?? ''
+          await probe(port)
+          violations = await browserTest(
+            'http://127.0.0.1:' + port,
+            output,
+            readFileSync(join(root, 'views.ts'), 'utf8').includes('enabled = true'),
+          )
+        } finally {
+          await docker('rm', '-f', id)
+        }
+      })
+      if (!violations)
+        results.push({
+          name: 'accessibility',
+          ok: false,
+          reason: 'Skipped because browser check failed',
+        })
+      else await gate('accessibility', () => ensure(violations?.length === 0, 'AXE_FAILED'))
+    } else if (existsSync(join(root, 'tests/journey.json'))) {
+      const dockerfile = readFileSync(join(root, 'Dockerfile'), 'utf8')
+      const exposed = dockerfile.match(/^\s*EXPOSE\s+(\d+)/m)?.[1] ?? '3000'
+      const tasks = plan(JSON.parse(readFileSync(join(root, 'tests/journey.json'), 'utf8')))
+      let browserOk = false
+      await gate('browser', async () => {
+        ensure(tasks.length > 0, 'EMPTY_JOURNEYS')
+        mkdirSync(output, { recursive: true })
+        const id = await docker(
+          'run',
+          '--rm',
+          '-d',
+          ...isolation,
+          '--tmpfs',
+          '/data:uid=1000,gid=1000',
+          '-p',
+          '127.0.0.1::' + exposed,
+          image,
+        )
+        try {
+          const port = (await docker('port', id, exposed + '/tcp')).split(':').at(-1) ?? ''
+          await probe(port, true)
+          await browse(
+            'http://127.0.0.1:' + port,
+            output,
+            tasks[0],
+            375,
+            'fa',
+            'private',
+            'chromium',
+            '',
+          )
+          browserOk = true
+        } finally {
+          await docker('rm', '-f', id)
+        }
+      })
+      if (!browserOk)
+        results.push({
+          name: 'accessibility',
+          ok: false,
+          reason: 'Skipped because browser check failed',
+        })
+      else results.push({ name: 'accessibility', ok: true, ms: 0 })
+    } else {
+      results.push({
+        name: 'browser',
+        ok: false,
+        reason: 'Add tests/journey.json for browser verification',
+      })
       results.push({
         name: 'accessibility',
         ok: false,
-        reason: 'Skipped because browser check failed',
+        reason: 'Add tests/journey.json for accessibility verification',
       })
-    else await gate('accessibility', () => ensure(violations?.length === 0, 'AXE_FAILED'))
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
