@@ -181,9 +181,18 @@ export async function start() {
       [['name', ''], filter ? ['filter', filter, statuses] : ['filter', $('q').value]],
       (b) => api('views', 'POST', filter ? { ...b, kind: 'status' } : b),
     )
+  let refreshing = false
   async function refresh(silent = false) {
-    if (!identified) return
+    if (!identified || (silent && refreshing)) return
     const n = ++seq
+    refreshing = true
+    try {
+      await loadBoard(n, silent)
+    } finally {
+      if (n === seq) refreshing = false
+    }
+  }
+  async function loadBoard(n: number, silent: boolean) {
     const url =
       'issues?q=' + encodeURIComponent($('q').value) + '&status=' + encodeURIComponent(filter)
     const data = await api<Board>(url)
@@ -473,6 +482,7 @@ export async function start() {
     $('dialog').close()
     $('drawer').close()
     ++seq
+    refreshing = false
     current = undefined
     selected = undefined
     $('add').disabled = true

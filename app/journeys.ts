@@ -1,4 +1,5 @@
 import { chromium, firefox, webkit, type Page, type Browser } from 'playwright'
+import { checkIssueSelection } from './test/selection.ts'
 import { AxeBuilder } from '@axe-core/playwright'
 import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
@@ -109,10 +110,7 @@ async function journey(browser: Browser, cell: Cell, external?: string) {
     const draft = 'بررسی فرم ورود · API #42 ' + key
     await field.fill(draft)
     if (thread) {
-      await page.locator('.row').nth(1).click()
-      await page.waitForFunction(
-        () => document.querySelector<HTMLInputElement>('[name=comment]')?.value === '',
-      )
+      await checkIssueSelection(page, !external && key === 'thread-firefox-fa-375')
       await field.fill('Second issue')
       await page.locator('.row').first().click()
       await page.waitForFunction(
