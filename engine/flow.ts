@@ -118,6 +118,7 @@ export function project(
       waiting: [],
       round: state.round + 1,
       visualProof: null,
+      reviews: undefined,
       approval: null,
       release: null,
       scope: null,
@@ -264,6 +265,7 @@ export function project(
         })
         for (const f of patch.files) state.files[f.path] = f.content
         state.failure = null
+        state.reviews = undefined
         state.attempt++
         save()
       }
@@ -288,7 +290,7 @@ export function project(
         } catch (e) {
           if (!(e instanceof Error)) throw e
           if (
-            /ENOENT|Cannot connect to the Docker|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/.test(
+            /Docker unavailable|ENOENT|(?:cannot|failed to) connect to the docker|docker daemon is not running|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|ENOTFOUND/i.test(
               e.message,
             )
           )
@@ -310,16 +312,21 @@ export function project(
           const baseline = history.findLast(
             (r) => r.accepted && r.design === digest(scope.experience),
           )
-          const visual: Verdict =
-            state.provider === 'fixture' && !proof.browser
-              ? await job('visual', {
-                  design: scope.experience,
-                  captures,
-                  baseline: previous?.captures ?? 'No previous baseline',
-                  previousFindings: previous?.visual.findings ?? [],
-                  source,
-                })
-              : assess(captures, baseline?.captures)
+          const regression = proof.browser ? assess(captures, baseline?.captures) : undefined
+          const visual: Verdict = await job('visual', {
+            design: scope.experience,
+            captures,
+            baseline: baseline?.captures ?? 'No previous baseline',
+            previousFindings: previous?.visual.findings ?? [],
+            source,
+            round: state.round,
+            attempt: state.attempt,
+            regression,
+          })
+          if (regression) {
+            visual.comparison += '\n' + regression.comparison
+            visual.findings.push(...regression.findings)
+          }
           history.push({
             accepted: !visual.findings.some((f) => f.severity === 'blocking'),
             design: digest(scope.experience),

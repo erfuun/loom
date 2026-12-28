@@ -8,6 +8,10 @@ Use Jo in a separate browser context to verify isolation. Return to Ada to chang
 The local database lives at DB_PATH or tracker.sqlite. Never expose demo identity selection publicly.
 Read /api/token to get a CSRF token. Send the same origin and X-CSRF-Token on writes.
 POST /api/session with a name, then GET /api/issues?q=review or POST /api/views with name and filter.
+Pass `{"name":"Finished","filter":"Done","kind":"status"}` to save an exact status.
+Without kind, the filter is a text search. Invalid statuses return 422.
+PATCH /api/issues/4 accepts an optional title of up to 150 characters alongside
+the required version. Only Ada or the assignee may edit it.
 A stale version or duplicate name returns 409. An unauthorized edit returns 403.
 
 ## Explore the team board

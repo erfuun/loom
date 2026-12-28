@@ -40,6 +40,13 @@ test('AC-14 only the owner can read saved views, concurrent edits cannot overwri
     assert.equal((await call('views', view)).status, 200)
     assert.equal((await call('views', view)).status, 409)
     assert.deepEqual(await (await call('views')).json(), [view])
+    const statusView = { name: 'Only done', kind: 'status', filter: 'Done' }
+    assert.equal((await call('views', statusView)).status, 200)
+    assert.deepEqual(await (await call('views')).json(), [view, statusView])
+    assert.equal((await call('views', { name: statusView.name }, 'DELETE')).status, 200)
+    const search = { name: statusView.name, filter: 'Done' }
+    assert.equal((await call('views', search)).status, 200)
+    assert.deepEqual(await (await call('views')).json(), [view, search])
   }
   await call('session', { name: 'Jo' })
   assert.equal((await call('issues/1', { version: 2 }, 'PATCH')).status, 403)

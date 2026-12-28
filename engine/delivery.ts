@@ -158,17 +158,12 @@ export function assemble(files: Record<string, string>, scope: DeliveryScope) {
       throw Error('Missing ' + lane)
   if (!/^node --test tests\/[\w./-]+\.ts$/.test(manifest.scripts.test))
     throw Error('Specify a TypeScript Node test entry')
-  const tests = Object.entries(files)
-    .filter(([path]) => path.startsWith('tests/') && path.endsWith('.ts'))
-    .map(([, code]) => code)
-    .join('\n')
-  for (const c of scope.lead.criteria)
-    if (!new RegExp(c.id + '\\b').test(tests)) throw Error('No test for ' + c.id)
   return {
     ...files,
     ...Object.fromEntries(shared.map((path) => [path, read('../' + path)])),
     'biome.json': config,
     'loom-tests.ts': read('./blueprint/run.ts'),
+    'loom-criteria.txt': scope.lead.criteria.map((c) => c.id).join('\n') + '\n',
     'tsconfig.json': read('./blueprint/tsconfig.json'),
     '.github/loom/policy.ts': read('./policy.ts'),
     Dockerfile: dockerfile,
@@ -216,6 +211,11 @@ export async function smoke(id: string) {
   throw last
 }
 export async function verify(root: string, files: Record<string, string>, scope: DeliveryScope) {
+  await command('docker', ['version', '--format', '{{.Server.Version}}'], { timeout: 15000 }).catch(
+    (error: Error) => {
+      throw new Error('Docker unavailable: ' + error.message)
+    },
+  )
   const source = assemble(files, scope)
   const dir = join(root, 'builds', digest(source).slice(0, 16))
   const cwd = dir

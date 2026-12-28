@@ -178,11 +178,8 @@ export async function start() {
   $('save').onclick = () =>
     edit(
       'Save private view',
-      [
-        ['name', ''],
-        ['filter', $('q').value || t(filter)],
-      ],
-      (b) => api('views', 'POST', b),
+      [['name', ''], filter ? ['filter', filter, statuses] : ['filter', $('q').value]],
+      (b) => api('views', 'POST', filter ? { ...b, kind: 'status' } : b),
     )
   async function refresh(silent = false) {
     if (!identified) return
@@ -207,7 +204,12 @@ export async function start() {
     }
     const views = data.enabled ? await api<View[]>('views') : []
     if (n !== seq) return
-    const sig = JSON.stringify([data.counts, rows.map((r) => [r.id, r.version, r.activity]), views])
+    const sig = JSON.stringify([
+      data.members,
+      data.counts,
+      rows.map((r) => [r.id, r.version, r.activity]),
+      views,
+    ])
     if (silent && sig === lastSig) return
     lastSig = sig
     $('more').hidden = matches <= rows.length
@@ -268,7 +270,8 @@ export async function start() {
             () => view.name,
             () => {
               reset()
-              $('q').value = view.filter
+              $('q').value = view.kind === 'status' ? '' : view.filter
+              if (view.kind === 'status') filter = view.filter
               refresh()
             },
           ),

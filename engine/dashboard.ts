@@ -61,16 +61,16 @@ function save(dir: string, value: Meta) {
   renameSync(tmp, local(dir, 'dashboard.json'))
 }
 export function routesFor(provider: string) {
-  return Object.keys(schemas)
-    .filter((role) => role !== 'visual')
-    .map((role) => ({
-      role,
-      provider:
-        provider === 'fixture' || provider === 'handoff'
-          ? provider
+  return Object.keys(schemas).map((role) => ({
+    role,
+    provider:
+      provider === 'fixture' || provider === 'handoff'
+        ? provider
+        : role === 'visual'
+          ? 'handoff'
           : process.env['LOOM_PROVIDER_' + role.toUpperCase()] || provider,
-      model: process.env['LOOM_MODEL_' + role.toUpperCase()] || process.env.LOOM_MODEL || '',
-    }))
+    model: process.env['LOOM_MODEL_' + role.toUpperCase()] || process.env.LOOM_MODEL || '',
+  }))
 }
 function events(dir: string) {
   const path = local(dir, 'events.jsonl')
@@ -183,9 +183,22 @@ export function dashboard(
       issues: issues().map(({ id }) => id),
     }
   }
+  function currentCaptures(s: ReturnType<typeof project>['state']) {
+    const review = s.visualHistory?.at(-1)
+    return (
+      s.visualProof?.captures ??
+      (review?.round === s.round && review.attempt === s.attempt ? review.captures : undefined)
+    )
+  }
   function detail(id: string) {
     const ctx = open(id),
       { s, m, dir, routes } = ctx
+    const log = events(dir)
+    const lastReview = s.visualHistory?.at(-1)
+    const currentRound = log.slice(log.findLastIndex((e) => e.stage === 'discovery'))
+    const started = currentRound.findLast(
+      (e) => e.type === 'verification' && e.attempt === s.attempt,
+    )?.at
     const review = s.scope ? digest(s.scope).slice(0, 12) : ''
     const release = s.release ? digest(s.release).slice(0, 12) : ''
     return {
@@ -209,7 +222,7 @@ export function dashboard(
       approval: s.approval,
       exported: release && m.exported?.endsWith('export-' + release) ? m.exported : undefined,
       failure: s.failure?.map((item) => safe(item, 4000)),
-      events: events(dir),
+      events: log,
       releases: s.releases.map(({ port, release, running }) => ({ port, release, running })),
       checks: s.release?.checks,
       health: s.release?.health,
@@ -223,10 +236,21 @@ export function dashboard(
           steps: submissions?.map(({ step, attempts, write }) => ({ step, attempts, write })),
         }),
       ),
+      visual:
+        lastReview?.round === s.round && lastReview.attempt === s.attempt
+          ? lastReview.visual
+          : undefined,
       captures:
-        s.visualHistory?.at(-1)?.captures.map((c) => c.key) ??
+        currentCaptures(s)?.map((c) => c.key) ??
         readdirSync(dir)
-          .filter((name) => rootCapture.test(name))
+          .filter(
+            (name) =>
+              rootCapture.test(name) &&
+              ['building', 'blocked'].includes(s.stage) &&
+              (started
+                ? statSync(local(dir, name)).mtimeMs >= Date.parse(started)
+                : s.round === 1 && !s.attempt),
+          )
           .sort(),
       reviews:
         s.reviews && typeof s.reviews === 'object'
@@ -254,13 +278,13 @@ export function dashboard(
   }
   function image(id: string, key: string) {
     const { dir, s } = open(id)
-    const c = s.visualHistory?.at(-1)?.captures.find((c) => c.key === key)
+    const c = currentCaptures(s)?.find((c) => c.key === key)
     if (c) {
       const bytes = readFileSync(local(local(dir, 'visual'), c.path))
       requireValue(digest(bytes.toString('base64')) === c.hash, 'CHANGED_CAPTURE')
       return bytes
     }
-    requireValue(rootCapture.test(key), 'NOT_FOUND', 404)
+    requireValue(rootCapture.test(key) && detail(id).captures.includes(key), 'NOT_FOUND', 404)
     const path = local(dir, key)
     requireValue(existsSync(path), 'NOT_FOUND', 404)
     return readFileSync(path)

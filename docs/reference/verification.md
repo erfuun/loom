@@ -109,7 +109,7 @@ needs a new reviewed candidate. Retain the last verified image while migrating.
 Run `npm run showcase` to test generation without an AI account. Inspect the lesson
 directory printed by that command. Each scenario has 18 cells across Chromium,
 Firefox and WebKit at 375, 768 and 1440 CSS pixels in Persian and English. A first
-render is recorded separately. The controller compares paired captures and checks
+render is recorded separately. The controller compares three captures at staggered intervals and checks
 prior accepted captures when the reviewed design matches. During each capture, `engine/browser.ts`
 keeps caret hiding in one persistent stylesheet (`caret: 'initial'`) and takes one warm-up
 screenshot before the strict byte-equality check so Chromium does not flip sub-pixel corner
@@ -117,6 +117,19 @@ antialiasing or keep a lingering touch tap-highlight overlay across paired captu
 flicker still fails with `Unstable rendering`. Review scope changes
 with the owner before implementing a new design. Never overwrite a reference to
 resolve an unexpected difference.
+
+Generated builds run `node loom-tests.ts` after type checking. It reads the approved
+IDs from `loom-criteria.txt` and collects passing test names from the Node test runner.
+For example, a passing test named `AC-1 create a reservation` covers AC-1. Comments,
+unloaded files and suite headings do not count. Failed, skipped and unfinished tests
+block the build. Reviewers still need to check the assertions.
+
+For a real project, the visual task lists local captures and previous findings.
+Use the screenshot selector on the project or open the files named in the task.
+Submit a comparison and at least one finding with location, severity, observation
+and fix. Use `resolved` for a verified success. Continuing reuses the verified
+build and checks the capture hashes again. Either a blocking finding or an
+unexpected difference from the same design prevents release.
 
 ## Loom and Thread
 

@@ -32,6 +32,13 @@ test('orders workflow roles in pipeline order and derives done, running, failed,
     ],
   )
 
+  assert.ok(
+    workflowProgress(
+      routes,
+      [...events, { type: 'stage', stage: 'discovery', at: 'now' }],
+      false,
+    ).every((r) => r.state === 'pending'),
+  )
   const stopped = workflowProgress(routes, events, false)
   assert.equal(stopped.find((r) => r.role === 'web')?.state, 'interrupted')
 })

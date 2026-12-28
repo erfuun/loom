@@ -164,6 +164,19 @@ async function journey(browser: Browser, cell: Cell, external?: string) {
     assert.equal(await saved.count(), 1)
     const after = await capture(page, prefix + '-finish.png')
     if (thread) {
+      if (!external && key === 'thread-chromium-en-1440') {
+        const { csrf } = await (await ctx.request.get(origin + '/api/token')).json()
+        const removed = await ctx.request.post(origin + '/api/members', {
+          headers: { Origin: origin, 'x-csrf-token': csrf },
+          data: { name: 'Sam', add: false },
+        })
+        assert.ok(removed.ok())
+        await page.locator('#grid').focus()
+        await page
+          .locator('#user option:disabled')
+          .filter({ hasText: 'Sam' })
+          .waitFor({ state: 'attached' })
+      }
       await field.fill('private')
       await page.locator('#user').selectOption('Jo')
       await page.waitForFunction(
@@ -184,7 +197,8 @@ async function journey(browser: Browser, cell: Cell, external?: string) {
     let projectCapture: string | undefined
     if (!thread && !external) {
       await page.locator('#projectsLink').click()
-      await page.locator('#aiCreate input').fill('editor-demo')
+      const projectId = key === 'loom-chromium-en-1440' ? 'issue' : 'editor-demo'
+      await page.locator('#aiCreate input').fill(projectId)
       await page
         .locator('#aiCreate textarea')
         .fill(lang === 'fa' ? 'مدیریت کتابخانه' : 'Library management')
@@ -200,7 +214,23 @@ async function journey(browser: Browser, cell: Cell, external?: string) {
       await page.locator('[data-task^="research-"]').waitFor()
       await page.locator('#aiProjects a[href="#issue/0-42"]').click()
       await page.locator('.linkedAI').click()
-      await page.locator('.aiCard[href="#projects/editor-demo"]').waitFor()
+      await page.locator('.aiCard[href="#projects/' + projectId + '"]').waitFor()
+      if (projectId === 'issue') {
+        await page.locator('.aiCard[href="#projects/issue"]').click()
+        await page.locator('#aiRun').waitFor()
+        await page.evaluate(() => {
+          Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+        const refreshed = page.waitForResponse((r) => r.url() === origin + '/api/ai/issue', {
+          timeout: 2000,
+        })
+        await page.evaluate(() => {
+          Reflect.deleteProperty(document, 'hidden')
+          document.dispatchEvent(new Event('visibilitychange'))
+        })
+        assert.ok((await refreshed).ok())
+      }
     }
     assert.deepEqual(errors, [])
     console.log('Passed', key)
