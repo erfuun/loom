@@ -178,15 +178,21 @@ export async function start() {
   $('save').onclick = () =>
     edit(
       'Save private view',
-      [
-        ['name', ''],
-        ['filter', $('q').value || t(filter)],
-      ],
-      (b) => api('views', 'POST', b),
+      [['name', ''], filter ? ['filter', filter, statuses] : ['filter', $('q').value]],
+      (b) => api('views', 'POST', filter ? { ...b, kind: 'status' } : b),
     )
+  let refreshing = false
   async function refresh(silent = false) {
-    if (!identified) return
+    if (!identified || (silent && refreshing)) return
     const n = ++seq
+    refreshing = true
+    try {
+      await loadBoard(n, silent)
+    } finally {
+      if (n === seq) refreshing = false
+    }
+  }
+  async function loadBoard(n: number, silent: boolean) {
     const url =
       'issues?q=' + encodeURIComponent($('q').value) + '&status=' + encodeURIComponent(filter)
     const data = await api<Board>(url)
@@ -207,7 +213,12 @@ export async function start() {
     }
     const views = data.enabled ? await api<View[]>('views') : []
     if (n !== seq) return
-    const sig = JSON.stringify([data.counts, rows.map((r) => [r.id, r.version, r.activity]), views])
+    const sig = JSON.stringify([
+      data.members,
+      data.counts,
+      rows.map((r) => [r.id, r.version, r.activity]),
+      views,
+    ])
     if (silent && sig === lastSig) return
     lastSig = sig
     $('more').hidden = matches <= rows.length
@@ -268,7 +279,8 @@ export async function start() {
             () => view.name,
             () => {
               reset()
-              $('q').value = view.filter
+              $('q').value = view.kind === 'status' ? '' : view.filter
+              if (view.kind === 'status') filter = view.filter
               refresh()
             },
           ),
@@ -470,6 +482,7 @@ export async function start() {
     $('dialog').close()
     $('drawer').close()
     ++seq
+    refreshing = false
     current = undefined
     selected = undefined
     $('add').disabled = true

@@ -64,6 +64,13 @@ export async function browserTest(url: string, output: string, feature = true) {
         .click()
       await page.locator('#detail h2').getByText('بررسی پیمایش با صفحه‌کلید').waitFor()
       assert.equal(await page.locator('#list .row').count(), 1)
+      if (feature) {
+        await page.locator('#save').click()
+        await page.locator('input[name=name]').fill('Status ' + width)
+        assert.equal(await page.locator('select[name=filter]').inputValue(), 'In review')
+        await page.locator('input[name=name]').press('Enter')
+        await page.getByRole('button', { name: 'Status ' + width, exact: true }).waitFor()
+      }
       await page.locator('#filters').getByRole('button', { name: /همه/ }).click()
       await page.locator('#list .row').nth(3).waitFor()
       await page.locator('#grid').click()
@@ -83,6 +90,16 @@ export async function browserTest(url: string, output: string, feature = true) {
       await page.reload()
       await page.locator('html[lang=en][dir=ltr]').waitFor()
       await page.getByRole('button', { name: 'Edit issue' }).waitFor()
+      if (feature) {
+        await page.getByRole('button', { name: 'Status ' + width, exact: true }).click()
+        await page
+          .locator('#filters [aria-pressed=true]')
+          .filter({ hasText: 'In review' })
+          .waitFor()
+        assert.equal(await page.getByRole('searchbox').inputValue(), '')
+        await page.locator('#filters button').first().click()
+        await page.locator('#list .row').nth(3).waitFor()
+      }
       await page.getByRole('searchbox').fill('In review')
       await page.getByRole('heading', { name: 'Verify keyboard navigation' }).waitFor()
       if (feature) {

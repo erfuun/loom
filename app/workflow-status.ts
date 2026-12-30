@@ -31,6 +31,7 @@ const ROLE_ORDER = [
   'integrate',
   'quality',
   'audit',
+  'visual',
   'repair',
 ]
 
@@ -41,6 +42,7 @@ export function workflowProgress(
 ): RoleProgress[] {
   const latest = new Map<string, { type: string; at: string; provider?: string }>()
   for (const event of events) {
+    if (event.type === 'stage' && event.stage === 'discovery') latest.clear()
     if (!event.role) continue
     if (event.type === 'start' || event.type === 'finish' || event.type === 'failed') {
       const prev = latest.get(event.role)

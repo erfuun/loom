@@ -43,7 +43,9 @@ CREATE TABLE IF NOT EXISTS members(name TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS issues(id INTEGER PRIMARY KEY,title TEXT,status TEXT,priority TEXT,assignee TEXT,label TEXT,version INTEGER);
 CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,issue INTEGER REFERENCES issues,actor TEXT,note TEXT,at INTEGER);
 CREATE TABLE IF NOT EXISTS activity_type(id INTEGER PRIMARY KEY REFERENCES history,kind TEXT);
-CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT,PRIMARY KEY(owner,name));`)
+CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT,PRIMARY KEY(owner,name));
+CREATE TABLE IF NOT EXISTS status_views(owner TEXT,name TEXT COLLATE NOCASE,PRIMARY KEY(owner,name),
+FOREIGN KEY(owner,name) REFERENCES views(owner,name) ON DELETE CASCADE);`)
   if (!db.prepare('PRAGMA user_version').get()?.user_version) {
     db.exec(
       "BEGIN; INSERT INTO members VALUES ('Ada'),('Sam'),('Jo'); PRAGMA user_version=1; COMMIT",
@@ -131,6 +133,10 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
               409,
               'DUPLICATE_NAME',
             )
+            if (b.kind === 'status') {
+              valid(b.filter, ['Open', 'In progress', 'In review', 'Done'])
+              db.prepare('INSERT INTO status_views VALUES(?,?)').run(user, name)
+            }
             return { name }
           }
           if (method === 'DELETE') {
@@ -198,9 +204,17 @@ CREATE TABLE IF NOT EXISTS views(owner TEXT,name TEXT COLLATE NOCASE,filter TEXT
             ok(
               db
                 .prepare(
-                  'UPDATE issues SET status=?,assignee=?,label=?,priority=?,version=version+1 WHERE id=? AND version=?',
+                  'UPDATE issues SET title=?,status=?,assignee=?,label=?,priority=?,version=version+1 WHERE id=? AND version=?',
                 )
-                .run(status, assignee, label, priority, row.id, Number(b.version)).changes,
+                .run(
+                  b.title === undefined ? row.title : text(b.title),
+                  status,
+                  assignee,
+                  label,
+                  priority,
+                  row.id,
+                  Number(b.version),
+                ).changes,
               409,
               'STALE_VERSION',
             )

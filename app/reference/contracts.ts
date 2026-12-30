@@ -18,7 +18,7 @@ const issue = z.strictObject({
   titleFa: text.optional(),
 })
 const empty = z.strictObject({})
-const view = z.strictObject({ name, filter: text.max(100) })
+const view = z.strictObject({ name, filter: text.max(100), kind: z.literal('status').optional() })
 const identity = z.strictObject({ name })
 const history = z.strictObject({
   id: z.number(),
@@ -60,7 +60,7 @@ export function contract(path: string, method: string): [z.ZodType, z.ZodType] {
     case 'PATCH issues/:id':
       return [
         z
-          .strictObject({ ...attributes, status })
+          .strictObject({ ...attributes, status, title: text.max(150) })
           .partial()
           .extend({ version: z.number().int().positive() }),
         issue,

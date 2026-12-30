@@ -1,16 +1,23 @@
-import { spawnSync } from 'node:child_process'
+import { run } from 'node:test'
 import { readFileSync } from 'node:fs'
 const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts.test
 if (!/^node --test tests\/[\w./-]+\.ts$/.test(script)) throw Error('Invalid test command')
-const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', script.slice(12)], {
-  timeout: 90000,
-  encoding: 'utf8',
-})
-if (
-  run.status !== 0 ||
-  !/^# pass [1-9]\d*$/m.test(run.stdout) ||
-  !['fail', 'skipped', 'todo', 'cancelled'].every((k) => run.stdout.includes('# ' + k + ' 0'))
-) {
-  console.error(run.stdout?.slice(-1500))
-  throw Error('Missing or incomplete tests')
+const missing = new Set<string>(readFileSync('loom-criteria.txt', 'utf8').trim().split(/\r?\n/))
+const signal = AbortSignal.timeout(90000)
+const results = run({ files: [script.slice(12)], signal })
+let passed = 0
+let failed = false
+for await (const event of results) {
+  if (event.type !== 'test:pass' && event.type !== 'test:fail') continue
+  const { name, details, skip, todo } = event.data
+  if (event.type === 'test:fail' || skip || todo) {
+    failed = true
+    console.error(name, details.error ?? 'Skipped or incomplete test')
+  } else if (details.type === 'test') {
+    passed++
+    for (const id of name.match(/\bAC-[1-9]\d*\b/g) ?? []) missing.delete(id)
+  }
 }
+signal.throwIfAborted()
+if (!passed || failed || missing.size)
+  throw Error('Missing or incomplete tests. Uncovered criteria ' + [...missing].join(', '))

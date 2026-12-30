@@ -51,6 +51,14 @@ async function until(stage: string) {
     if (state().stage === stage) return
     for (const key of state().waiting ?? []) {
       const role = key.split('-')[0]
+      if (role === 'visual') {
+        assert.equal(state().release, null)
+        assert.ok(state().visualProof?.captures.length)
+        await at('#aiCapture').selectOption({ index: 1 })
+        await page.waitForFunction(
+          () => document.querySelector<HTMLImageElement>('#aiProjects img')?.naturalWidth,
+        )
+      }
       await click('[data-task="' + key + '"]')
       const answer = await fixture(role, state())
       await at('#aiHandoff textarea[name=answer]').fill(JSON.stringify(answer))
@@ -82,6 +90,7 @@ try {
   await until('ready')
   assert.equal(state().attempt, 1)
   assert.equal(state().release?.browser.length, 18)
+  assert.match(state().visualHistory?.at(-1)?.visual.comparison ?? '', /Scripted example only/)
   await at('#aiCapture').selectOption({ index: 1 })
   await page.waitForFunction(
     () => document.querySelector<HTMLImageElement>('#aiProjects img')?.naturalWidth,

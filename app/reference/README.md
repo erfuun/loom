@@ -8,6 +8,10 @@ Use Jo in a separate browser context to verify isolation. Return to Ada to chang
 The local database lives at DB_PATH or tracker.sqlite. Never expose demo identity selection publicly.
 Read /api/token to get a CSRF token. Send the same origin and X-CSRF-Token on writes.
 POST /api/session with a name, then GET /api/issues?q=review or POST /api/views with name and filter.
+Pass `{"name":"Finished","filter":"Done","kind":"status"}` to save an exact status.
+Without kind, the filter is a text search. Invalid statuses return 422.
+PATCH /api/issues/4 accepts an optional title of up to 150 characters alongside
+the required version. Only Ada or the assignee may edit it.
 A stale version or duplicate name returns 409. An unauthorized edit returns 403.
 
 ## Explore the team board
@@ -20,6 +24,8 @@ GET /api/issues?q=review&status=Open&offset=0 returns up to 100 matching rows,
 alongside status counts across the entire search before status filtering.
 Load more extends the visible page. Search text and a status shortcut are
 saved separately. Server-side membership and version checks apply to both views.
+While an issue selection or search is loading, background refresh waits for
+the current request to finish. A newer selection can still replace it.
 
 Board cards announce the assignee once and include an activity count. The count covers edits and comments.
 

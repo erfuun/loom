@@ -28,6 +28,7 @@ Use answer again to change requirements. It reopens the review and clears the ac
 | Implementation | web, server, tests and ops each own one directory |
 | Integration | integrate supplies the manifest, shared configuration, README and cross-file corrections |
 | Review | Loom formats worker output, quality checks scenarios, UI and docs, audit checks permissions and operational risks |
+| Visual review | A local handoff compares the current screenshots with the approved concept and any accepted reference. Blocking findings require repair. Scripted demonstrations use a fixture verdict. |
 | Recovery | repair returns complete replacement files, followed by another review |
 
 Use the uppercase role as the suffix to LOOM_PROVIDER_ or LOOM_MODEL_. Model IDs must match the selected tool. For example, LOOM_PROVIDER_TESTS=handoff reserves the test design for a human or an editor. All providers receive the text needed for the job. Review roles receive the full candidate. A client may store its own session history. Only use accounts and tools appropriate for that data.
@@ -49,7 +50,7 @@ CI repeats both checks on pushes and pull requests. Markdown is reviewed for con
 The engine and generated CI require a nonempty README.md and ops/RUNBOOK.md.
 Use [the contribution guide](../CONTRIBUTING.md) for issue and pull request rules.
 
-The engine calls schema, path and ownership checks before accepting results. It rechecks the scope digest before building, then requires two passing reviews, matching direct dependencies, acceptance IDs in tests, an npm production audit, a Docker build, HTTP probes, two Chromium journeys and accessibility checks. Generated scripts must still be reviewed for meaningful assertions. The browser runs a declarative tests/journey.json sequence on fresh containers. Serious and critical findings in the selected axe WCAG rule groups block the build. Manual keyboard and assistive technology testing remain important.
+The engine calls schema, path and ownership checks before accepting results. It rechecks the scope digest before building, then requires two passing reviews, matching direct dependencies, acceptance IDs in executed passing test names, an npm production audit, a Docker build, HTTP probes, journeys in Chromium, Firefox and WebKit and accessibility checks. Generated scripts must still be reviewed for meaningful assertions. The browser runs a declarative tests/journey.json sequence on fresh containers. Serious and critical findings in the selected axe WCAG rule groups block the build. Manual keyboard and assistive technology testing remain important.
 
 Each project directory under .loom/ contains the following files as the workflow progresses.
 
@@ -71,6 +72,6 @@ Git users can run git init in a fresh ZIP checkout and git config core.hooksPath
 - Each CLI job times out after 15 minutes. The default lifetime limit is 30 attempted jobs per project including handoffs. This is a call count, not a spending guarantee. Inspect events.jsonl before setting LOOM_MAX_CALLS to a larger integer.
 - On client or authentication failure, fix the tool and resume. To change one route explicitly, set its provider variable. The provider must support research tools for live web research. If blocked, use handoff and supply verified current sources.
 - If the registry rejects a proposal, send a revision using answer so discovery can select a supported version. Registry checks validate availability and deprecation. A human should inspect source relevance, pricing and compatibility at review.
-- Two repair attempts are allowed per approved scope. After that, read the failure, correct environmental problems or revise the plan with answer. Test failures from missing infrastructure can consume repair attempts. Never edit state files to bypass checks.
+- Two repair attempts are allowed per approved scope. After that, read the failure, correct environmental problems or revise the plan with answer. When Docker is unavailable, restore the daemon and run the same project again. A failed daemon preflight pauses verification without spending a repair attempt. Never edit state files to bypass checks.
 - Export writes to a new directory. Use the approved image ID for local deployment. A replacement gets a fresh volume. After two deployments, `npm run loom -- rollback campus operator "Incident drill"` restores the previous container with its previous data. Data written to the newer container is not migrated. Stopped containers and volumes are retained. This model is for local rehearsals.
 - A hosted release needs environment-specific permissions, backups, health monitoring and an explicit deployment decision. The framework never automatically pushes code or opens cloud resources.

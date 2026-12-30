@@ -140,8 +140,12 @@ export async function browse(
       try {
         await page.screenshot(options)
         first = await page.screenshot({ ...options, path })
-        if (!first.equals(await page.screenshot(options)))
-          throw Error('Unstable rendering ' + key + ' ' + label)
+        // Vary the sampling interval so a periodic change is less likely to alias both captures.
+        for (const delay of [0, 37]) {
+          if (delay) await new Promise((resolve) => setTimeout(resolve, delay))
+          if (!first.equals(await page.screenshot(options)))
+            throw Error('Unstable rendering ' + key + ' ' + label)
+        }
       } finally {
         await caretStyle.evaluate((el) => el.parentNode?.removeChild(el))
       }

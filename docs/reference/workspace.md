@@ -79,8 +79,12 @@ Poll the detail endpoint while running. A busy or stale operation returns
 Run `npm run sync:thread -- <project-id> --watch` while `npm run tracker` is running
 to mirror a Loom project's stage, acceptance criteria (`AC-N`), and audit repair rounds
 from `.loom/<project-id>/` into Thread's Kanban board without modifying `app/reference/`.
-Items are matched idempotently by title prefix (`[<project-id>]`), so reruns update
-statuses in place instead of creating duplicates. Pass `--url` to override
+Acceptance cards use the project prefix and AC number as identity. Changing the
+scenario updates the title in place. When a revised scope drops a criterion, its
+card moves to Done. A failed build stays unresolved even after passing code
+reviews. Watch mode observes state, events and issue links, retries failed syncs
+and avoids overlapping requests. It posts changed workflow notes even when
+status stays the same. Pass `--url` to override
 `http://127.0.0.1:14311` or `--user` to select a Thread member. Both Loom (`14310`) and
 Thread (`14311`) auto-refresh visible tabs so CLI updates appear without reloading.
 

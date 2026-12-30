@@ -1,3 +1,6 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { archive, verifyCaptures } from '../engine/visual.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -72,6 +75,52 @@ test('generated projects enforce code quality and ship contribution guidance', a
   await assert.rejects(quality(dir), /format/i)
   writeFileSync(file, 'debugger\n')
   await assert.rejects(quality(dir), /noDebugger/)
+})
+test('only executed passing tests satisfy approved criteria', (t) => {
+  const { root } = setup(t)
+  mkdirSync(join(root, 'tests'))
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ type: 'module', scripts: { test: 'node --test tests/test.ts' } }),
+  )
+  writeFileSync(join(root, 'loom-criteria.txt'), 'AC-1\nAC-2\n')
+  writeFileSync(join(root, 'tests/unused.ts'), "import test from 'node:test';test('AC-2',()=>{})")
+  const execute = (extra: string) => {
+    writeFileSync(
+      join(root, 'tests/test.ts'),
+      "import test from 'node:test';test('AC-1',()=>{});" + extra,
+    )
+    const env = { ...process.env }
+    delete env.NODE_TEST_CONTEXT
+    return spawnSync(process.execPath, [resolve('engine/blueprint/run.ts')], {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+    })
+  }
+  assert.match(execute('// AC-2').stderr, /Uncovered criteria AC-2/)
+  assert.notEqual(execute("test.skip('AC-2',()=>{})").status, 0)
+  assert.notEqual(execute("test('AC-2',()=>{throw Error('broken')})").status, 0)
+  const ok = execute("test('AC-2',()=>{})")
+  assert.equal(ok.status, 0, ok.stderr)
+})
+test('Docker connection failure pauses without consuming another repair', async (t) => {
+  let offline = true
+  const { flow, open } = setup(t, {
+    build: async () => {
+      if (offline) throw Error('failed to connect to the docker API at npipe:////./pipe/kiri')
+      return { image: 'verified' }
+    },
+  })
+  flow.approve(await plan(flow), 'Ada')
+  await assert.rejects(flow.run(), /docker API/)
+  assert.equal(flow.state.attempt, 1)
+  assert.equal(flow.state.failure, null)
+  offline = false
+  const resumed = open()
+  await resumed.run()
+  assert.equal(resumed.state.stage, 'ready')
+  assert.equal(resumed.state.attempt, 1)
 })
 test('tampered scope stops workers', async (t) => {
   const { flow, root } = setup(t)

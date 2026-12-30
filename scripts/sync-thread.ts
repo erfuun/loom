@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -121,22 +122,20 @@ export function planSyncItems(
     })
   }
 
-  const repairEvents = events.filter((e) => e.type === 'repair-needed')
-  repairEvents.forEach((ev, index) => {
+  const lastRelease = events.findLastIndex((e) => e.type === 'stage' && e.stage === 'ready')
+  let repairNumber = 0
+  events.forEach((ev, index) => {
+    if (ev.type !== 'repair-needed') return
+    repairNumber++
     const reasons = Array.isArray(ev.reason) ? ev.reason : []
-    const isLatest = index === repairEvents.length - 1
-    const passedBoth =
-      state.reviews?.quality?.verdict === 'pass' && state.reviews?.audit?.verdict === 'pass'
     const repairStatus: ThreadStatus =
-      stage === 'ready' || (passedBoth && (!isLatest || stage !== 'blocked'))
+      index < lastRelease || stage === 'ready'
         ? 'Done'
-        : stage === 'blocked' && isLatest
-          ? 'Open'
-          : isLatest && stage === 'building'
-            ? 'In progress'
-            : 'Done'
+        : stage === 'building'
+          ? 'In progress'
+          : 'Open'
     items.push({
-      title: truncate(`${prefix} Repair round ${index + 1} (${reasons.length} findings)`, 150),
+      title: truncate(`${prefix} Repair round ${repairNumber} (${reasons.length} findings)`, 150),
       status: repairStatus,
       priority: 'High',
       label: 'Audit',
@@ -207,99 +206,138 @@ export async function syncProjectToThread(options: {
     'Content-Type': 'application/json',
   }
 
-  const allRows: ThreadIssueRow[] = []
-  let members: string[] = [user]
-  for (let offset = 0; ; offset += 100) {
-    const listRes = await fetch(`${origin}/api/issues?offset=${offset}`, {
-      headers: { Cookie: cookie },
-    })
-    if (!listRes.ok) throw Error(`Failed to list Thread issues: ${listRes.status}`)
-    const page = (await listRes.json()) as ThreadBoardResponse
-    members = page.members
-    allRows.push(...page.rows)
-    if (page.rows.length < 100) break
-  }
-
-  const assignee =
-    options.assignee && members.includes(options.assignee)
-      ? options.assignee
-      : members.includes(user)
-        ? user
-        : members[0] || user
-
-  const byTitle = new Map<string, ThreadIssueRow>()
-  for (const row of allRows) byTitle.set(row.title, row)
-
-  const result: SyncResult = { created: 0, updated: 0, unchanged: 0, commented: 0 }
-  for (const item of items) {
-    const existing = byTitle.get(item.title)
-    if (!existing) {
-      const createRes = await fetch(`${origin}/api/issues`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          title: item.title,
-          priority: item.priority,
-          assignee,
-          label: item.label,
-        }),
+  try {
+    const allRows: ThreadIssueRow[] = []
+    let members: string[] = [user]
+    for (let offset = 0; ; offset += 100) {
+      const listRes = await fetch(`${origin}/api/issues?offset=${offset}`, {
+        headers: { Cookie: cookie },
       })
-      if (!createRes.ok) throw Error(`Failed to create issue "${item.title}": ${createRes.status}`)
-      const created = (await createRes.json()) as ThreadIssueRow
-      result.created++
-      let currentVersion = created.version
-      if (item.status !== 'Open') {
-        const patchRes = await fetch(`${origin}/api/issues/${created.id}`, {
-          method: 'PATCH',
-          headers,
-          body: JSON.stringify({ status: item.status, version: currentVersion }),
-        })
-        if (!patchRes.ok) throw Error(`Failed to set status on "${item.title}": ${patchRes.status}`)
-        currentVersion = ((await patchRes.json()) as ThreadIssueRow).version
-      }
-      if (item.note) {
-        const noteRes = await fetch(`${origin}/api/issues/${created.id}/comments`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ note: item.note }),
-        })
-        if (noteRes.ok) result.commented++
-      }
-      void currentVersion
-      continue
+      if (!listRes.ok) throw Error(`Failed to list Thread issues: ${listRes.status}`)
+      const page = (await listRes.json()) as ThreadBoardResponse
+      members = page.members
+      allRows.push(...page.rows)
+      if (page.rows.length < 100) break
     }
 
-    const needsUpdate =
-      existing.status !== item.status ||
-      existing.priority !== item.priority ||
-      existing.label !== item.label
-    if (needsUpdate) {
-      const patchRes = await fetch(`${origin}/api/issues/${existing.id}`, {
+    const assignee =
+      options.assignee && members.includes(options.assignee)
+        ? options.assignee
+        : members.includes(user)
+          ? user
+          : members[0] || user
+
+    const prefix = '[' + options.projectId + '] '
+    function identity(title: string) {
+      if (!title.startsWith(prefix)) return title
+      const criterion = /^(AC-\d+): /.exec(title.slice(prefix.length))
+      return criterion ? prefix + criterion[1] : title
+    }
+    const byKey = new Map<string, ThreadIssueRow>()
+    const active = new Set(items.map((item) => identity(item.title)))
+    const result: SyncResult = { created: 0, updated: 0, unchanged: 0, commented: 0 }
+    async function patch(row: ThreadIssueRow, fields: Partial<ThreadIssueRow>) {
+      const response = await fetch(origin + '/api/issues/' + row.id, {
         method: 'PATCH',
         headers,
-        body: JSON.stringify({
-          status: item.status,
-          priority: item.priority,
-          label: item.label,
-          version: existing.version,
-        }),
+        body: JSON.stringify({ ...fields, version: row.version }),
       })
-      if (!patchRes.ok) throw Error(`Failed to update issue "${item.title}": ${patchRes.status}`)
-      result.updated++
-      if (item.note) {
-        const noteRes = await fetch(`${origin}/api/issues/${existing.id}/comments`, {
+      if (!response.ok) throw Error('Failed to update issue ' + row.id + ': ' + response.status)
+      return (await response.json()) as ThreadIssueRow
+    }
+    for (const row of allRows) {
+      const key = identity(row.title)
+      if (key !== row.title && row.label !== 'Acceptance') continue
+      if (
+        key !== row.title &&
+        state.scope?.lead?.criteria &&
+        (!active.has(key) || byKey.has(key))
+      ) {
+        if (row.status !== 'Done') {
+          await patch(row, { status: 'Done' })
+          result.updated++
+        }
+        continue
+      }
+      if (!byKey.has(key)) byKey.set(key, row)
+    }
+    for (const item of items) {
+      const { title, status, priority, label, note } = item
+      let row = byKey.get(identity(title))
+      if (!row) {
+        const response = await fetch(origin + '/api/issues', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ note: item.note }),
+          body: JSON.stringify({ title, priority, assignee, label }),
         })
-        if (noteRes.ok) result.commented++
+        if (!response.ok) throw Error('Failed to create issue ' + title + ': ' + response.status)
+        row = (await response.json()) as ThreadIssueRow
+        if (status !== 'Open') row = await patch(row, { status })
+        result.created++
+      } else if (
+        row.title !== title ||
+        row.status !== status ||
+        row.priority !== priority ||
+        row.label !== label
+      ) {
+        row = await patch(row, { title, status, priority, label })
+        result.updated++
+      } else result.unchanged++
+      if (!note) continue
+      const url = origin + '/api/issues/' + row.id
+      const detail = await fetch(url, { headers })
+      if (!detail.ok) throw Error('Failed to read issue ' + row.id + ': ' + detail.status)
+      const { history } = (await detail.json()) as {
+        history: { id: number; kind: string; note: string; actor: string }[]
       }
-    } else {
-      result.unchanged++
+      const previous = history.findLast(
+        (h) =>
+          h.kind === 'comment' &&
+          h.actor === user &&
+          (label === 'Audit' ? h.note === note : h.note.startsWith('Stage: ')),
+      )
+      if (previous?.note === note) continue
+      const key = createHash('sha256')
+        .update(JSON.stringify([row.id, previous?.id, note]))
+        .digest('hex')
+      const response = await fetch(url + '/comments', {
+        method: 'POST',
+        headers: { ...headers, 'Idempotency-Key': key },
+        body: JSON.stringify({ note }),
+      })
+      if (!response.ok) throw Error('Failed to comment on issue ' + row.id + ': ' + response.status)
+      result.commented++
+    }
+    return result
+  } finally {
+    await fetch(origin + '/api/session', { method: 'DELETE', headers }).catch(() => {})
+  }
+}
+
+export function syncStamp(projectDir: string) {
+  return ['state.json', 'events.jsonl', 'dashboard.json']
+    .map((name) => {
+      const stat = statSync(join(projectDir, name), { throwIfNoEntry: false, bigint: true })
+      return stat ? String(stat.mtimeNs) + '-' + String(stat.size) : '0'
+    })
+    .join('|')
+}
+
+export function syncWatcher(projectDir: string, sync: () => Promise<void>) {
+  let last = ''
+  let running = false
+  return async () => {
+    if (running) return
+    const stamp = syncStamp(projectDir)
+    if (stamp === last) return
+    running = true
+    try {
+      await sync()
+      last = stamp
+    } finally {
+      running = false
     }
   }
-
-  return result
 }
 
 if (import.meta.main) {
@@ -334,25 +372,16 @@ if (import.meta.main) {
     )
   }
 
-  await runOnce()
-  if (values.watch) {
+  if (!values.watch) await runOnce()
+  else {
     const intervalMs = Math.max(1000, Number(values.interval) || 3000)
-    let lastStamp = ''
-    const timer = setInterval(() => {
-      const statePath = join(projectDir, 'state.json')
-      const eventsPath = join(projectDir, 'events.jsonl')
-      const stamp = [
-        existsSync(statePath) ? `${statSync(statePath).mtimeMs}:${statSync(statePath).size}` : '0',
-        existsSync(eventsPath)
-          ? `${statSync(eventsPath).mtimeMs}:${statSync(eventsPath).size}`
-          : '0',
-      ].join('|')
-      if (stamp === lastStamp) return
-      lastStamp = stamp
-      void runOnce().catch((err: unknown) => {
+    const tick = syncWatcher(projectDir, runOnce)
+    const poll = () =>
+      void tick().catch((err: unknown) => {
         console.error('Sync failed:', err instanceof Error ? err.message : String(err))
       })
-    }, intervalMs)
+    poll()
+    const timer = setInterval(poll, intervalMs)
     const stop = () => {
       clearInterval(timer)
       process.exit(0)

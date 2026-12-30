@@ -42,7 +42,11 @@ application in a fresh container per browser, language and viewport. Each journe
 injects a failed write, retries, then reads persisted data independently. Screenshots
 and accessibility results are collected automatically. Drift from an accepted
 reference for the same design blocks the candidate. Inspect `.loom/ID/evidence.json`
-and `visual-history.json` for results. The scripted showcase uses synthetic scope
+and `visual-history.json` for results. After automated checks, open the pending
+`visual` handoff, inspect the screenshots against the approved concept, submit
+the structured findings and continue the run. This step stays local even when
+other workers use a CLI provider. Each AC identifier must appear in a passing
+test name from the configured test entry point. The scripted showcase uses synthetic scope
 approval and deliberately fails its first health check to exercise repair.
 
 See [architecture and verification](docs/reference/verification.md) for the supported

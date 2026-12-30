@@ -28,6 +28,7 @@ const label = (k: string) =>
       integrate: l('یکپارچه‌سازی', 'Integration'),
       repair: l('اصلاح', 'Repair'),
       audit: l('بازبینی', 'Audit'),
+      visual: l('بازبینی بصری', 'Visual review'),
       quality: l('کیفیت', 'Quality'),
       start: l('شروع', 'Started'),
       finish: l('پایان', 'Finished'),
@@ -296,7 +297,7 @@ export function Projects() {
       </nav>
       {active && (
         <main id="aiProjects" className="ai" key={location.hash}>
-          <Panel id={id === 'issue' ? '' : id || ''} issue={issue} title={title} />
+          <Panel id={id === 'issue' && issue ? '' : id || ''} issue={issue} title={title} />
         </main>
       )}
     </>
@@ -337,13 +338,28 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
   useEffect(() => {
     if (sending) return
     const active = p?.running || (!id && index?.projects.some((x) => x.running))
-    const timer = setTimeout(
-      () => {
-        if (!document.hidden) void refresh()
-      },
-      active ? 1200 : 3000,
-    )
-    return () => clearTimeout(timer)
+    let disposed = false
+    let timer: ReturnType<typeof setTimeout>
+    async function poll() {
+      clearTimeout(timer)
+      if (disposed || document.hidden) return
+      await refresh()
+      if (!disposed) schedule()
+    }
+    function schedule() {
+      timer = setTimeout(poll, active ? 1200 : 3000)
+    }
+    const onVisibility = () => {
+      clearTimeout(timer)
+      if (!document.hidden) void poll()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    schedule()
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [index, p, sending, id])
   async function act(action: string, data: Record<string, unknown> = {}, createId = '') {
     if (sending) return
@@ -776,6 +792,20 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                   ))}
                 </section>
               )}
+              {p.visual && (
+                <section>
+                  <h2>{label('visual')}</h2>
+                  <p dir="auto">{p.visual.comparison}</p>
+                  <ul>
+                    {p.visual.findings.map((item, i) => (
+                      <li key={i} dir="auto">
+                        <strong>{item.location}</strong> · {item.severity} · {item.observation} ·{' '}
+                        {item.fix}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               {(p.release || p.captures.length > 0) && (
                 <section>
                   <h2>
@@ -833,10 +863,19 @@ function Panel({ id, issue, title }: { id: string; issue?: string; title: string
                       </select>
                     </label>
                   )}
-                  {image && (
+                  {image && p.captures.includes(image) && (
                     <img
                       alt={image}
-                      src={'/api/ai/' + id + '/capture?key=' + encodeURIComponent(image)}
+                      src={
+                        '/api/ai/' +
+                        id +
+                        '/capture?key=' +
+                        encodeURIComponent(image) +
+                        '&round=' +
+                        p.round +
+                        '&attempt=' +
+                        p.attempt
+                      }
                     />
                   )}
                 </section>
